@@ -704,6 +704,28 @@ const HAR = {
   0: { coef: [-2.6501, 0.35544, 0.071633, 0.47690, 1.11667, -3.01880], mult: [-2.46953, 2.55657] },
   1: { coef: [-1.49523, 0.25617, 0.116482, 0.52441, 0.98334, -2.77994], mult: [-1.38337, 1.46578] },
 };
+// Swing-trade holds (Dec 2 2026): the same HAR fit for each hold of 2 to 13
+// trading days, the ranges the "Your swing trade" card shows. Fit on
+// 2006-2015, tested once on 2016-2026 against the blend as shipped: average
+// width 2-4% narrower and a better interval score at every length, held
+// 79.1-79.8%, calm markets 78.3-79.3% and stormy 81.5-82.2%. From 14 to 20
+// days HAR held only 77.7-78.2% in calm markets (the blend, 79.3-79.9%), so
+// those holds keep the blend. 5 days is the 1-week fit above, refit to the
+// same numbers.
+const HAR_BY_DAYS = {
+  1: HAR[0], 5: HAR[1],
+  2: { coef: [-1.83792, 0.31238, 0.0877, 0.50983, 1.07398, -3.08741], mult: [-1.70793, 1.77548] },
+  3: { coef: [-1.6123, 0.29447, 0.09863, 0.51453, 1.02959, -2.9273], mult: [-1.51219, 1.58931] },
+  4: { coef: [-1.5557, 0.26041, 0.1194, 0.51893, 0.99563, -2.89424], mult: [-1.43188, 1.50994] },
+  6: { coef: [-1.47888, 0.24349, 0.12799, 0.52092, 0.94706, -2.62816], mult: [-1.34263, 1.43527] },
+  7: { coef: [-1.45269, 0.23972, 0.12623, 0.52492, 0.93502, -2.50967], mult: [-1.31282, 1.41167] },
+  8: { coef: [-1.4545, 0.23061, 0.13385, 0.52213, 0.91334, -2.43153], mult: [-1.28812, 1.39496] },
+  9: { coef: [-1.44302, 0.22489, 0.13533, 0.52474, 0.89883, -2.38167], mult: [-1.2669, 1.38469] },
+  10: { coef: [-1.44887, 0.21777, 0.14149, 0.52233, 0.87846, -2.38524], mult: [-1.24243, 1.37477] },
+  11: { coef: [-1.44141, 0.21392, 0.14253, 0.52386, 0.86694, -2.31466], mult: [-1.23378, 1.36669] },
+  12: { coef: [-1.44794, 0.20453, 0.15045, 0.52231, 0.84999, -2.2876], mult: [-1.22901, 1.36282] },
+  13: { coef: [-1.4485, 0.19916, 0.15288, 0.52342, 0.84071, -2.2735], mult: [-1.22727, 1.35741] },
+};
 // Per-bar inputs for HAR from daily bars {open, high, low, close}.
 function harSeries(bars) {
   const n = bars.length, dv = new Float64Array(n), neg5 = new Float64Array(n);
@@ -725,8 +747,8 @@ function harSeries(bars) {
   return { dv, m5, m22, m252, neg5 };
 }
 const lnv = (x) => Math.log(Math.max(x, 1e-10));
-function harSd(hs, i, slot, vr) {
-  const k = HAR[slot].coef;
+function harSd(hs, i, hp, vr) {
+  const k = hp.coef;
   const z = k[0] + k[1] * lnv(hs.dv[i] + hs.m5[i]) + k[2] * lnv(hs.m22[i]) + k[3] * lnv(hs.m252[i])
     + k[4] * Math.log(vr > 0 ? vr : 1) + k[5] * hs.neg5[i];
   return hs.m252[i] > 0 ? Math.sqrt(Math.exp(z)) : 0;
@@ -755,9 +777,9 @@ function bandFor(closes, vs, h, slot, o) {
   const vix = !crypto && o && o.vix && VIX_BETA[slot] ? o.vix : null, vb = VIX_BETA[slot];
   const n = closes.length, w = shortWeight(slot), [ml, mu] = BAND80[slot];
   const eta = ACI_ETA / Math.sqrt(h), wk = WIDEN[slot] || 1, ck = crypto ? (CRYPTO_K[slot] || 1) : 1;
-  const hs = !crypto && o && o.har && HAR[slot] ? o.har : null;
+  const hp = !crypto && o && o.har ? HAR_BY_DAYS[h] : null, hs = hp ? o.har : null;
   const sig = (i) => w * vs.s20[i] + (1 - w) * vs.s252[i];
-  const [hl, hu] = hs ? HAR[slot].mult : [ml, mu];
+  const [hl, hu] = hs ? hp.mult : [ml, mu];
   let aL = 0, aU = 0;
   // Replay exactly as tested: at each bar, first score the range made h bars
   // ago (as it stood then), then make today's with the current correction.
@@ -770,7 +792,7 @@ function bandFor(closes, vs, h, slot, o) {
       aU += eta * ((y > up[j] ? 1 : 0) - 0.1);
     }
     if (hs) {
-      const v = harSd(hs, i, slot, o.vix ? o.vix[i] : 0); if (!(v > 0)) continue;
+      const v = harSd(hs, i, hp, o.vix ? o.vix[i] : 0); if (!(v > 0)) continue;
       const sd = v * Math.sqrt(h);
       lo[i] = hl * sd * Math.exp(aL); up[i] = hu * sd * Math.exp(aU); made[i] = 1;
       continue;
@@ -792,7 +814,11 @@ const slotFor = (days, crypto) => {
 // The 80% range for any horizon in bars. Used by the forward record (20 days).
 function rangeAt(closes, days, opts) {
   if (!closes || closes.length < 61 || !(closes[closes.length - 1] > 0)) return null;
-  const b = bandFor(closes, volSeries(closes), days, slotFor(days, opts && opts.crypto), opts);
+  // HAR for 2-13 day holds when the full bars are given (see HAR_BY_DAYS).
+  const bars = opts && opts.ohlc, crypto = !!(opts && opts.crypto);
+  const o2 = !crypto && HAR_BY_DAYS[days] && Array.isArray(bars) && bars.length === closes.length && closes.length > 260
+    ? Object.assign({}, opts, { har: harSeries(bars) }) : opts;
+  const b = bandFor(closes, volSeries(closes), days, slotFor(days, crypto), o2);
   return opts && !opts.crypto ? widenForEarnings(b, closes[closes.length - 1], days, opts.earn) : b;
 }
 // ---- Earnings ----
@@ -870,11 +896,11 @@ function forecastBands(closes, opts) {
   const o2 = har ? Object.assign({}, opts, { har }) : opts;
   return H.map(([label, d], slot) => {
     const b = bandFor(closes, vs, d, slot, o2);
-    const useHar = !!(har && HAR[slot]);
+    const useHar = !!(har && HAR_BY_DAYS[d]);
     const widened = !useHar && !!(opts && opts.flags && opts.flags[n - 1] && WIDEN[slot] > 1);
     const vr = !(opts && opts.crypto) && opts && opts.vix && (useHar || VIX_BETA[slot]) ? opts.vix[n - 1] : 0;
     // HAR's VIX loading on the range's width is half its variance coefficient.
-    const vixAdj = vr > 0 ? Math.round((Math.pow(vr, useHar ? HAR[slot].coef[4] / 2 : VIX_BETA[slot]) - 1) * 100) : null;
+    const vixAdj = vr > 0 ? Math.round((Math.pow(vr, useHar ? HAR_BY_DAYS[d].coef[4] / 2 : VIX_BETA[slot]) - 1) * 100) : null;
     const e = b && !(opts && opts.crypto) ? widenForEarnings(b, last, d, opts && opts.earn) : b;
     return e && { label, days: d, low: e.low, mid: last, high: e.high, chance: 80, widened, vixAdj, earnings: !!e.earnings };
   }).filter(Boolean);

@@ -761,7 +761,7 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
       for (let i = 0; i < 400 && dates.length < I.HOLD_MAX; i++) { d = MKT.addDays(d, 1); if (MKT.isTradingDay(d)) dates.push(d); }
       const ranges = [];
       for (let N = 2; N <= I.HOLD_MAX; N++) {
-        const r = I.rangeAt(closes, N, { flags, vix, earn });
+        const r = I.rangeAt(closes, N, { flags, vix, earn, ohlc: candles });
         ranges.push(r ? { days: N, low: r.low, high: r.high, earnings: !!r.earnings } : { days: N });
       }
       const side = (dir) => { const L = I.tradeLevels(candles, dir); return L ? I.holdOdds(candles, L, 2) : null; };
