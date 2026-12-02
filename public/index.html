@@ -175,12 +175,26 @@
       <div class="best-warn"><span class="conf-tag risk">About a coin flip</span><p><b>Which way a stock will go.</b> The up or down lean, the 0 to 100 score, chart patterns and the written summary have tested at about a coin flip (around 50%). They are shown for context. Don’t trade on them alone. <a href="/accuracy">See the track record</a></p></div>
     </section>
 
+    <!-- How long to hold (Dec 2 2026). Everything that tested accurate runs on
+         daily prices, from tomorrow to a year; nothing is tested on minute
+         charts, so the site steers people to days-to-months trades. -->
+    <section class="home-sec" id="homeHold">
+      <h2 class="home-h">Built for trades you hold for days, not minutes</h2>
+      <p class="best-lead">The ranges and odds were tested on daily prices, from one day to a year out. Plan a trade you would hold for at least a few days, and pick the horizon that fits it.</p>
+      <div class="best">
+        <a class="best-item" href="/stock/AAPL/long-term"><div class="best-num">3 days to 1 week</div><h3 class="best-h">Short swing trades</h3><p>Tomorrow&rsquo;s and next week&rsquo;s ranges, our sharpest. If an earnings release falls inside, the range is drawn wider for it and you are told.</p></a>
+        <a class="best-item" href="/stock/NVDA/long-term"><div class="best-num">2 weeks to 3 months</div><h3 class="best-h">Swing and position trades</h3><p>The one- and three-month ranges, plus the odds of reaching each target before your stop within 60 trading days.</p></a>
+        <a class="best-item" href="/stock/MSFT/long-term"><div class="best-num">6 months to 1 year</div><h3 class="best-h">Longer holds</h3><p>The six-month and one-year ranges show how far a stock has room to move, up and down, over a long hold.</p></a>
+      </div>
+      <div class="best-warn"><span class="conf-tag risk">Not recommended</span><p><b>Day trading.</b> Nothing on the 5-minute chart is tested, and the odds are stacked against day traders: in Brazil, 97% of people who kept day trading for more than 300 days lost money (Chague, De-Losso and Giovannetti, 2019), and in Taiwan fewer than 1% of day traders made money reliably after fees (Barber, Lee, Liu and Odean, 2014). We recommend against it.</p></div>
+    </section>
+
     <!-- How it works: the three steps, so a first visitor knows what they
          get before they type anything. -->
     <section class="home-sec" id="homeHow">
       <h2 class="home-h">From a symbol to a trade plan in one search</h2>
       <ol class="steps">
-        <li><span class="step-n">1</span><h3 class="step-h">Pick a stock</h3><p>Any of nearly four thousand US-listed companies, or a crypto pair such as BTC/USD. Choose day trading or long-term.</p></li>
+        <li><span class="step-n">1</span><h3 class="step-h">Pick a stock</h3><p>Any of nearly four thousand US-listed companies, or a crypto pair such as BTC/USD. Choose days to months (recommended) or day trading.</p></li>
         <li><span class="step-n">2</span><h3 class="step-h">Get the reading</h3><p>Which way the indicators lean, and how often setups like it rose before, scored from five groups of indicators: short trend (20- and 50-day averages, MACD), long trend (50 against 200-day), RSI momentum, stretch from the Bollinger bands, and trend quality.</p></li>
         <li><span class="step-n">3</span><h3 class="step-h">See the exits</h3><p>The stop goes 1.5 times the average daily range (ATR) from the price, or just past the recent swing low when that is within three ATRs. Targets sit at one, two and three times that risk.</p></li>
       </ol>
@@ -265,10 +279,11 @@
 
     <div class="control-row">
       <div class="strat" id="strat" role="group" aria-label="Strategy">
-        <button type="button" class="strat-btn active" data-mode="daytrade" aria-pressed="true">Day trading<small>Short-term momentum</small></button>
-        <button type="button" class="strat-btn" data-mode="longterm" aria-pressed="false">Long-term<small>50 / 200-day trend</small></button>
+        <button type="button" class="strat-btn active" data-mode="longterm" aria-pressed="true">Days to months<small>Daily chart · tested</small></button>
+        <button type="button" class="strat-btn" data-mode="daytrade" aria-pressed="false">Day trading<small>5-minute chart · not tested</small></button>
       </div>
     </div>
+    <div class="dt-warn hidden" id="dtWarn" role="note"><span class="conf-tag risk">Not recommended</span><p><b>Day trading isn&rsquo;t recommended.</b> Nothing on the 5-minute chart is tested, and most day traders lose money: 97% of those who kept at it for more than 300 days lost money in a study of Brazil&rsquo;s market. The tested ranges and odds are on the daily chart, for trades held a few days or longer.</p><button type="button" class="btn btn-ghost" id="dtSwitch">Switch to days to months</button></div>
     <div class="error hidden" id="error" role="alert"></div>
   </div>
 

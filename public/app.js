@@ -594,7 +594,9 @@
   // not the thing the tab is offering.
   const STRATEGY_INTERVAL = { daytrade: '5min', longterm: '1day' };
   const INTRADAY = new Set(['1min', '5min', '15min', '30min', '1h', '4h']);
-  let strategy = 'daytrade';
+  // Days to months by default (Dec 2 2026): the tested ranges and odds are
+  // on daily prices, and the site recommends against day trading.
+  let strategy = 'longterm';
   let direction = 'long';
   let interval = STRATEGY_INTERVAL[strategy];   // candle size (1min … 1month)
   let rangeDays = 126;      // active range button, in trading days (0 = All)
@@ -806,6 +808,7 @@
       x.classList.toggle('active', on);
       x.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    $('dtWarn').classList.toggle('hidden', mode !== 'daytrade');
     const iv = STRATEGY_INTERVAL[strategy];
     if (iv && iv !== interval) {
       interval = iv;
@@ -815,6 +818,10 @@
       syncPressed('range');
     }
   }
+  $('dtSwitch').addEventListener('click', () => {
+    setStrategy('longterm');
+    if (lastData) run(lastData.symbol);
+  });
   $('strat').querySelectorAll('.strat-btn').forEach(b => b.addEventListener('click', () => {
     setStrategy(b.dataset.mode);
     if (lastData) run(lastData.symbol);
@@ -823,7 +830,7 @@
   // it is showing: /stock/AAPL/day-trading or /stock/AAPL/long-term.
   const MODE_SLUG = { daytrade: 'day-trading', longterm: 'long-term' };
   const SLUG_MODE = { 'day-trading': 'daytrade', 'long-term': 'longterm' };
-  const stockPath = (sym) => '/stock/' + sym + '/' + (MODE_SLUG[strategy] || 'day-trading');
+  const stockPath = (sym) => '/stock/' + sym + '/' + (MODE_SLUG[strategy] || 'long-term');
   // The markup ships one interval marked active; this is what keeps that
   // marker true after the state changes it.
   // aria-pressed follows the active class, so a screen reader hears which

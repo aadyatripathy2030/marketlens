@@ -2743,3 +2743,8 @@ html.phone .best-num { font-size: 28px; }
 .start-px .up { color: var(--good); } .start-px .down { color: var(--bad); }
 .start-go { margin-top: 14px; font-size: 14px; font-weight: 600; color: var(--accent); }
 @media (max-width: 760px) { .start-grid { grid-template-columns: 1fr; gap: 10px; } .start-card { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 10px; padding: 16px; } .start-px { margin: 0 0 0 auto; } .start-go { flex-basis: 100%; margin-top: 8px; } }
+/* Day-trading warning under the strategy switch. */
+.dt-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--card); }
+.dt-warn.hidden { display: none; }
+.dt-warn p { flex: 1 1 320px; margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.dt-warn p b { color: var(--text); }
