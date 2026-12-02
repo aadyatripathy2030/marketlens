@@ -4648,7 +4648,7 @@
   // Which style of investing a lesson is for. A filter asks "what applies to
   // me", so picking Day trading includes the lessons marked for both — the
   // point is relevance, not exclusivity.
-  const APPLIES_LABEL = { day: 'Short-term trading', long: 'Long-term', both: 'Both' };
+  const APPLIES_LABEL = { day: 'Swing trading', long: 'Long-term', both: 'Both' };
   let learnFilter = 'all';
   try { const f = localStorage.getItem('chartgauge_learn_filter'); if (f) learnFilter = f; } catch (e) {}
   const lessonMatches = (l) => learnFilter === 'all' || l.applies === 'both' || l.applies === learnFilter;
@@ -4656,7 +4656,7 @@
   function renderLearnGrid() {
     if (!LESSONS.length) { $('learnHost').innerHTML = skelLines(6); ensureLessons().then(() => { if (LESSONS.length) renderLearnGrid(); else $('learnHost').innerHTML = `<p class="compare-note">Couldn\u2019t load the lessons. Check your connection and reload.</p>`; }); return; }
     const shown = LESSONS.filter(lessonMatches);
-    const tabs = [['all', 'All lessons'], ['day', 'Short-term trading'], ['long', 'Long-term']].map(([k, label]) => {
+    const tabs = [['all', 'All lessons'], ['day', 'Swing trading'], ['long', 'Long-term']].map(([k, label]) => {
       const n = LESSONS.filter(l => k === 'all' || l.applies === 'both' || l.applies === k).length;
       return `<button type="button" class="learn-tab${k === learnFilter ? ' active' : ''}" data-f="${k}">${esc(label)} <span class="learn-tab-n">${n}</span></button>`;
     }).join('');

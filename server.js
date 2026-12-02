@@ -182,7 +182,7 @@ const INTERVALS = ['1min', '5min', '15min', '30min', '1h', '4h', '1day', '1week'
 const OUTPUTSIZE = { '1min': 780, '5min': 780, '15min': 650, '30min': 650, '1h': 840, '4h': 900, '1day': 5000, '1week': 2000, '1month': 600 };
 const INTERVAL_MS = { '1min': 60e3, '5min': 300e3, '15min': 900e3, '30min': 1800e3, '1h': 3600e3, '4h': 14400e3, '1day': 86400e3, '1week': 604800e3, '1month': 2629800e3 };
 function stratLabel(strategy, direction) {
-  if (strategy === 'longterm') return 'trades held days to weeks';
+  if (strategy === 'longterm') return 'swing trading';
   return direction === 'short' ? 'day trading (sell side)' : 'day trading (buy side)';
 }
 
@@ -1292,7 +1292,7 @@ const proCapNote = () => `That is today's ${PRO_AI_DAILY} written reports, the d
 function reportPrompt(p) {
   const r = p.rating || {}, d = p.drivers;
   const system = 'You write the one-glance summary on a stock page for active traders. Respond with ONLY a JSON object: {"summary": string}. The summary is AT MOST two short sentences, about 30 words in total. Sentence one: which way the stock leans overall (up, down or mixed) and the one to three strongest reasons, in plain words. Sentence two, only if useful: the main thing pushing the other way, or an upcoming event that could override it. Name only the reasons given to you; never list the other factors, never mention scores, weights or how many factors were weighed, and never invent news, numbers or targets. Say "leans up/down", never "will". Write in plain sentences and do not use em dashes. ' + AI_GUARD;
-  const user = `STOCK: ${p.symbol}\nHORIZON: ${p.strategy === 'daytrade' ? 'the next few days' : 'the long term'}\n`
+  const user = `STOCK: ${p.symbol}\nHORIZON: ${p.strategy === 'daytrade' ? 'the next few days' : 'a swing trade, held 2 to 20 trading days'}\n`
     + (d ? `OVERALL LEAN: ${d.label}\n${d.lean === 'mixed' ? 'STRONGEST PUSH UP' : 'STRONGEST REASONS FOR IT'}: ${d.reasons.join('; ') || 'none stand out'}\n${d.lean === 'mixed' ? 'STRONGEST PUSH DOWN' : 'PUSHING THE OTHER WAY'}: ${d.against.join('; ') || 'nothing notable'}\n`
          + (d.earningsIn != null ? `EARNINGS DUE IN ${d.earningsIn} DAYS\n` : '') + (d.opex ? `THIS WEEK: ${d.opex}${d.pin ? ', biggest nearby strike $' + d.pin : ''}\n` : '') + (d.macro ? `DUE WITHIN DAYS: ${d.macro}\n` : '')
          + (d.exDivIn != null ? `EX-DIVIDEND IN ${d.exDivIn} DAYS\n` : '')
@@ -5137,8 +5137,8 @@ function weighedHtml(W, P, H, H3, tbl) {
     return x + P(`On <strong>${w.n.toLocaleString('en-US')}</strong> checked readings the price was higher ${when} ${pct1(w.rose)} of the time, so always guessing up would have been right ${pct1(w.rose)} of the time: that is the bar to beat. ${diff == null ? '' : Math.abs(diff) < 2 ? 'So far the two are about the same.' : diff > 0 ? `So far weighing everything was right ${diff.toFixed(1)} points more often than the chart alone. Small samples swing, so treat it as early.` : `So far weighing everything was right ${(-diff).toFixed(1)} points less often than the chart alone.`}`)
       + tbl(['Reading', 'Leaned up or down', 'Up, then rose', 'Down, then fell', 'Right overall'], [row('Everything weighed', w.weighed), row('Chart alone', w.chart)]);
   };
-  h += one(W && W.next, 'Day trading: checked at the next trading day’s close', 'at the next close');
-  h += one(W && W.h20, `Long-term: checked ${ACCURACY_HORIZON} trading days later`, `${ACCURACY_HORIZON} trading days later`);
+  h += one(W && W.next, 'Next day: checked at the next trading day’s close', 'at the next close');
+  h += one(W && W.h20, `Swing: checked ${ACCURACY_HORIZON} trading days later`, `${ACCURACY_HORIZON} trading days later`);
   return h;
 }
 function buildAccuracyHtml(st) {
@@ -5147,11 +5147,11 @@ function buildAccuracyHtml(st) {
   const H3 = (t) => `<h3>${t}</h3>`;
   const tbl = (head, rows) => `<div class="guide-table-wrap"><table class="guide-table"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const next = st.next || { labels: [], graded: 0 };
-  let h = P(`Every day a stock's daily chart is opened, ${SITE_NAME} writes down that day's reading: which way the indicators lean, the stated chance of the price being higher, and an 80% price range. Each one is saved before the outcome exists and is never changed afterwards. It is then checked twice against the real closing price: on the next trading day, for day traders, and ${ACCURACY_HORIZON} trading days later, for longer holds. This page shows every checked reading, good or bad.`)
+  let h = P(`Every day a stock's daily chart is opened, ${SITE_NAME} writes down that day's reading: which way the indicators lean, the stated chance of the price being higher, and an 80% price range. Each one is saved before the outcome exists and is never changed afterwards. It is then checked twice against the real closing price: on the next trading day, and ${ACCURACY_HORIZON} trading days later, the length of a typical swing trade. This page shows every checked reading, good or bad.`)
     + P(`So far: <strong>${st.recorded.toLocaleString('en-US')}</strong> readings recorded; <strong>${next.graded.toLocaleString('en-US')}</strong> checked on the next trading day and <strong>${st.graded.toLocaleString('en-US')}</strong> after ${ACCURACY_HORIZON} trading days.${st.oldestPending ? ` The oldest reading still waiting on its ${ACCURACY_HORIZON}-day outcome is from ${esc(st.oldestPending)}.` : ''}`);
   h += weighedHtml(st.weighed, P, H, H3, tbl);
   const whenNext = 'at the next trading day’s close';
-  h += H('Next trading day (day trading)');
+  h += H('Next trading day');
   h += P(`Checked against the close of the next trading session (the next day, for crypto), from the price when the reading was made. Next-day chances and ranges started being recorded on 15 November 2026; readings from before then are checked for direction only.`);
   h += liveHorizonHtml(next, whenNext, 'Next-day chances and ranges started being recorded in November 2026.', P, H3, tbl);
   h += replayHtml(REPLAY && REPLAY.h1, whenNext, P, H3, tbl);
@@ -5200,7 +5200,7 @@ function seoFor(urlPath, req) {
     const label = name ? `${name} (${sym})` : sym;
     if (sym) return {
       view: 'analyze', symbol: sym, symbolName: name, noindex: !name,
-      title: `${label} chart, stop-loss levels and odds | ${SITE_NAME}`,
+      title: `${label} swing trade plan: stop, target and odds | ${SITE_NAME}`,
       desc: `${label}: every chart comes with a stop, a target and the reason, in plain English. The odds of reaching each, a tested price range, a candlestick chart and 13 technical indicators. Trading can lose money; not financial advice.`,
       canonical: `${origin}/stock/${sym}`,
     };
@@ -5318,7 +5318,7 @@ function stockHtml(seo, last) {
     + `<p>${esc(label)} with the stop-loss and take-profit levels already set and the odds of reaching each, a tested price range, a candlestick chart and 13 technical indicators. For educational purposes only. Trading can lose money; this is not financial advice.</p>`
     + read + `</div>`;
 }
-const APPLIES_WORD = { day: 'For short-term trading', long: 'For long-term investing', both: 'For short-term trading and long-term investing' };
+const APPLIES_WORD = { day: 'For swing trading', long: 'For long-term investing', both: 'For swing trading and long-term investing' };
 function lessonHtml(l) {
   if (!l) return '';
   const secs = (l.sections || []).map(x => `<section><h2>${esc(x.h)}</h2><p>${esc(x.p)}</p></section>`).join('');
