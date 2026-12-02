@@ -108,7 +108,7 @@
       <div class="hero">
         <p class="hero-kicker">A swing trading plan before you risk money</p>
         <h1 class="hero-h">The stop, the target, and the odds of hitting each.</h1>
-        <p class="hero-sub">Every chart comes with a stop, a target and the reason, in plain English. Search any stock or crypto pair: ChartGauge scores the indicators, sets the exits from how far the price really moves, and shows the odds of reaching each. Claude AI writes up the reasoning (a few reports a day free, every call on Pro), and on Pro it can read a screenshot of any chart you upload.</p>
+        <p class="hero-sub">Every chart comes with a price range, a stop and a target, in plain English. Search any stock or crypto pair: ChartGauge shows where the price will likely land by the day you plan to sell, sets the exits from how far the price really moves, and shows the odds of reaching each. Claude AI writes it up in plain English (a few reports a day free, every one on Pro), and on Pro it can read a screenshot of any chart you upload.</p>
         <form class="hero-search" id="heroForm">
           <input id="heroInput" class="input" aria-label="Search for a stock or crypto pair" placeholder="Apple, NVDA, BTC/USD" autocomplete="off" maxlength="16" />
           <button type="submit" class="btn btn-primary">Get a free reading</button>
@@ -131,7 +131,7 @@
         </div>
         <div class="home-call hidden" id="homeCall">
           <div class="home-call-main">
-            <span class="home-call-k">Today&rsquo;s reading <span class="conf-tag risk sm dyn num" title="On direction this has tested at about a coin flip (50%). Treat it as high risk.">High risk · likely inaccurate</span></span>
+            <span class="home-call-k">Likely in 1 week</span>
             <span class="home-call-v" id="homeCallV"></span>
           </div>
           <div class="home-call-lv" id="homeCallLv"></div>
@@ -172,7 +172,7 @@
         <a class="best-item" href="/stock/NVDA"><span class="conf-tag good">Accurate</span><div class="best-num">±3 pts</div><h3 class="best-h">Odds of hitting your target before your stop</h3><p>For every stop and target we set, the chance of reaching the target first. Tested on 145,218 setups, the odds were within 3 points of what happened.</p></a>
         <a class="best-item" href="/stock/MSFT"><span class="conf-tag good">Accurate</span><div class="best-num">79%</div><h3 class="best-h">How big an earnings move may be</h3><p>Each stock's typical move on its own earnings, with a band that held on 79% of 5,150 releases. Ranges that include a release are drawn wider for it.</p></a>
       </div>
-      <div class="best-warn"><span class="conf-tag risk">About a coin flip</span><p><b>Which way a stock will go.</b> The up or down lean, the 0 to 100 score, chart patterns and the written summary have tested at about a coin flip (around 50%). They are shown for context. Don’t trade on them alone. <a href="/accuracy">See the track record</a></p></div>
+      <div class="best-warn"><span class="conf-tag risk">Not shown</span><p><b>Which way a stock will go.</b> Up or down calls, ours included, tested at about a coin flip on ten years of prices, so ChartGauge doesn&rsquo;t make them. It shows where the price may land and the odds of your exits instead. <a href="/accuracy">See the track record</a></p></div>
     </section>
 
     <!-- How long to hold (Dec 2 2026). Everything that tested accurate runs on
@@ -195,7 +195,7 @@
       <h2 class="home-h">From a symbol to a trade plan in one search</h2>
       <ol class="steps">
         <li><span class="step-n">1</span><h3 class="step-h">Pick a stock</h3><p>Any of nearly four thousand US-listed companies, or a crypto pair such as BTC/USD. Then choose how long you&rsquo;ll hold, from 2 to 20 trading days.</p></li>
-        <li><span class="step-n">2</span><h3 class="step-h">Get the reading</h3><p>Which way the indicators lean, and how often setups like it rose before, scored from five groups of indicators: short trend (20- and 50-day averages, MACD), long trend (50 against 200-day), RSI momentum, stretch from the Bollinger bands, and trend quality.</p></li>
+        <li><span class="step-n">2</span><h3 class="step-h">See where it may land</h3><p>The price range it should end up in by the day you plan to sell, 8 times in 10, from tomorrow to a year out. It is drawn wider when earnings fall inside.</p></li>
         <li><span class="step-n">3</span><h3 class="step-h">See the exits</h3><p>The stop goes 1.5 times the average daily range (ATR) from the price, or just past the recent swing low when that is within three ATRs. Targets sit at one, two and three times that risk.</p></li>
       </ol>
     </section>
@@ -292,13 +292,12 @@
             <!-- The headline call. The indicators make it; the measured record
                  can hold it back when the history clearly disagrees. The gauge
                  card below shows both parts with their evidence. -->
-            <div class="verdict-kicker" id="vKicker">Indicators</div>
+            <div class="verdict-kicker" id="vKicker">Likely landing</div>
             <div class="verdict-action" id="vAction"></div>
             <div class="verdict-meta" id="vMeta"></div>
-            <span class="conf-tag risk dyn num" title="On direction this has tested at about a coin flip (50%). Treat it as high risk.">High risk · likely inaccurate</span>
           </div>
         </div>
-        <p class="reason" id="reason"></p>
+        <p class="reason hidden" id="reason"></p>
         <!-- Your trade (Dec 2 2026): pick buy or sell short and how many
              trading days you plan to hold, 2 to 20; see the date to exit by,
              where the price will likely be then, and the odds of the stop or
@@ -318,7 +317,7 @@
           </div>
           <div id="holdBody"></div>
         </div>
-        <div class="card ai-score-card">
+        <div class="card ai-score-card hidden" id="scoreCard">
           <div class="gauge">
             <svg width="118" height="118" viewBox="0 0 118 118">
               <circle cx="59" cy="59" r="52" fill="none" stroke="var(--card-hi)" stroke-width="10"></circle>
@@ -327,7 +326,6 @@
             <div class="gauge-num"><div class="gauge-score" id="gScore">—</div><div class="gauge-of">/ 100</div></div>
           </div>
           <div class="ai-score-info">
-            <span class="conf-tag risk dyn" title="On direction this has tested at about a coin flip (50%). Treat it as high risk.">High risk · likely inaccurate</span>
             <!-- The same verdict as the chip at the top, with its reason, then
                  the measurement it was checked against, then the indicator
                  score it came from. One word, stated once, explained twice. -->
@@ -414,13 +412,12 @@
 
         <div class="card" id="techCard">
           <div class="section-h">Technical analysis <span class="sub">what each indicator reads right now</span></div>
-          <span class="conf-tag risk dyn" title="On direction this has tested at about a coin flip (50%). Treat it as high risk.">High risk · likely inaccurate</span>
           <div class="tech-grid" id="techGrid"></div>
           <p class="lv-links"><span>What these mean: <a href="/learn/technical" data-lesson="technical">Indicators and what the tests show</a> (RSI, moving averages, MACD, levels) · <a href="/learn/volume" data-lesson="volume">Volume and Liquidity</a></span></p>
         </div>
 
         <div class="card" id="patCard">
-          <div class="section-h">Patterns on this chart <span class="conf-tag risk dyn" title="On direction this has tested at about a coin flip (50%). Treat it as high risk.">High risk · likely inaccurate</span> <span class="sub">found by fixed rules on the latest daily bars, with what happened after each one in our own test</span></div>
+          <div class="section-h">Patterns on this chart <span class="sub">found by fixed rules on the latest daily bars, with what happened after each one in our own test</span></div>
           <div id="patList"></div>
           <p class="pat-foot">How we tested: every pattern was found by the same rules on 111 large US stocks (index and sector funds left out) and 5 cryptocurrencies, daily prices from 2006 to 2026, and compared with ordinary days. The rules were set on 2006–2015 and checked on 2016–2026. A pattern counts as leaning one way only if it did so clearly in both periods. On the stocks, none did. Crypto has only one test period, so no crypto pattern is counted as leaning. Past patterns do not guarantee what happens next. Educational only, not financial advice. <a href="/learn/candles" data-lesson="candles">Lesson: Candlestick Patterns</a></p>
         </div>
@@ -430,9 +427,8 @@
           <div class="bands" id="bands"></div>
         </div>
 
-        <div class="card" id="thesisCard">
+        <div class="card hidden" id="thesisCard">
           <div class="section-h">Bull and bear case <span class="sub">drawn from the indicators above</span></div>
-          <span class="conf-tag risk dyn" title="On direction this has tested at about a coin flip (50%). Treat it as high risk.">High risk · likely inaccurate</span>
           <div class="thesis">
             <div class="thesis-col bull"><div class="thesis-h">▲ Bull case</div><ul id="bullList"></ul></div>
             <div class="thesis-col bear"><div class="thesis-h">▼ Bear case</div><ul id="bearList"></ul></div>
@@ -490,14 +486,13 @@
       <aside class="sidebar">
         <div class="card ai-card">
           <div class="ai-head">Written summary <span class="ai-badge" id="aiTag"></span></div>
-          <span class="conf-tag risk dyn" title="On direction this has tested at about a coin flip (50%). Treat it as high risk.">High risk · likely inaccurate</span>
           <p class="ai-body" id="aiBody"><span class="skel skel-line"></span><span class="skel skel-line short"></span><span class="skel skel-line"></span></p>
         </div>
         <p class="note" id="note"></p>
 
         <div class="card ai-card upload-card">
           <div class="ai-head">Read a chart screenshot</div>
-          <p class="upload-sub">Upload a screenshot of a chart. Claude reads the trend off the picture alone, with no price data behind it, and says whether it looks like a buy, a sell or mixed.</p>
+          <p class="upload-sub">Upload a screenshot of a chart. Claude reads it off the picture alone, with no price data behind it: how far and how roughly the price has been moving, and how wide a range a swing trade could cover. It never says which way.</p>
           <label class="dropzone" id="dropzone">
             <input type="file" id="imgInput" accept="image/png,image/jpeg,image/gif,image/webp" hidden />
             <span id="dropText">Click to choose an image, or drag one here</span>
@@ -524,7 +519,7 @@
       <div class="mkt-h">Trending stocks</div>
       <div class="quote-grid" id="trendingGrid"><div class="skel skel-card"></div><div class="skel skel-card"></div><div class="skel skel-card"></div><div class="skel skel-card"></div></div>
     </div>
-    <div class="mkt-section">
+    <div class="mkt-section hidden">
       <div class="mkt-h">Where the score sits today</div>
       <div class="ranked-cols" id="rankedBody"></div>
       <p class="ranked-note" id="rankedNote"></p>

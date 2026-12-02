@@ -2771,3 +2771,4 @@ html.phone .best-num { font-size: 28px; }
 .hold-stat-s { font-size: 12px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
 .hold-note { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 @media (max-width: 760px) { .hold-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hold-exit-d { font-size: 22px; } .hold-days { flex-basis: 100%; } }
+.ai-score-card.hidden, #thesisCard.hidden, .reason.hidden { display: none !important; }

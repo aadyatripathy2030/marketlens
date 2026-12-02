@@ -1221,28 +1221,30 @@ const leanOf = (p) => p.drivers ? {
   count: p.drivers.count,
 } : null;
 const joinAnd = (a) => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+// The write-up says where the price will likely land and what could move it
+// more than usual. Never which way (Dec 2 2026): up/down calls tested at
+// about a coin flip, so the site no longer makes them.
+const usd = (v) => '$' + (v >= 100 ? v.toFixed(0) : v.toFixed(2));
+function landingSentence(p) {
+  const w = (p.bands || []).find(x => x.days === 5 || x.days === 7);
+  return w ? `${p.symbol} will likely be between ${usd(w.low)} and ${usd(w.high)} a week from now, an 8 in 10 chance.` : null;
+}
 function ruleBasedReport(p) {
   const d = p.drivers, r = p.rating || {};
-  if (!d) {
+  const one = landingSentence(p);
+  if (!one) {
     if (r.insufficient) return { summary: `${p.symbol} has too little price history to read yet.`, bull: [], bear: [], conclusion: '' };
-    const lean = r.score >= 58 ? 'leans up' : r.score < 42 ? 'leans down' : 'is mixed';
-    return { summary: `${p.symbol} ${lean} on the chart alone.`, bull: [], bear: [], conclusion: '' };
+    return { summary: `Open ${p.symbol} on the daily chart to see where its price will likely land.`, bull: [], bear: [], conclusion: '' };
   }
-  const word = d.lean === 'up' ? 'leans up' : d.lean === 'down' ? 'leans down' : 'is mixed';
-  let one = `${p.symbol} ${word}`;
-  if (d.lean !== 'mixed') one += d.reasons.length ? `, driven by ${joinAnd(d.reasons)}.` : '.';
-  else if (d.reasons.length && d.against.length) one += `, with ${d.reasons[0]} pulling it up and ${d.against[0]} pulling it down.`;
-  else if (d.reasons.length || d.against.length) one += `, with ${(d.reasons[0] || d.against[0])} the only clear ${d.reasons.length ? 'tailwind' : 'headwind'}.`;
-  else one += ', with nothing pushing hard either way.';
   let two = '';
-  if (d.earningsIn != null) two = `Earnings ${d.earningsIn === 0 ? 'today' : d.earningsIn === 1 ? 'tomorrow' : 'in ' + d.earningsIn + ' days'} could override that.`;
-  else if (d.lean !== 'mixed' && d.against.length) two = `The main risk is ${d.against[0]}.`;
-  else if (d.exDivIn != null) two = `It goes ex-dividend ${d.exDivIn === 0 ? 'today' : d.exDivIn === 1 ? 'tomorrow' : 'in ' + d.exDivIn + ' days'}, which trims the price by the payout.`;
-  else if (d.opex && d.pin) two = `This week's ${d.opex} can pin it near $${d.pin}.`;
-  else if (d.opex) two = `This week's ${d.opex} can pin the price near big strikes.`;
-  else if (d.macro) two = `${d.macro.replace(/^./, c => c.toUpperCase())} is due within days and can move the whole market.`;
-  else if (d.gamma === 'short') two = 'Options positioning can make moves bigger than usual.';
-  return { summary: (one + (two ? ' ' + two : '')).replace(/^./, c => c.toUpperCase()), bull: [], bear: [], conclusion: '', lean: leanOf(p) };
+  const wide = (p.bands || []).some(x => x.earnings);
+  if (d && d.earningsIn != null) two = `Earnings ${d.earningsIn === 0 ? 'today' : d.earningsIn === 1 ? 'tomorrow' : 'in ' + d.earningsIn + ' days'} can move it more than usual${wide ? ', so the range is drawn wider' : ''}.`;
+  else if (d && d.macro) two = `${d.macro.replace(/^./, c => c.toUpperCase())} is due within days and can move the whole market.`;
+  else if (d && d.exDivIn != null) two = `It goes ex-dividend ${d.exDivIn === 0 ? 'today' : d.exDivIn === 1 ? 'tomorrow' : 'in ' + d.exDivIn + ' days'}, which trims the price by the payout.`;
+  else if (d && d.opex && d.pin) two = `This week's ${d.opex} can pin it near $${d.pin}.`;
+  else if (d && d.gamma === 'short') two = 'Options positioning can make moves bigger than usual.';
+  else two = 'Nothing scheduled stands out that would move it more than usual.';
+  return { summary: one + ' ' + two, bull: [], bear: [], conclusion: '', lean: null };
 }
 // Hard cap, whatever the model returns.
 function twoSentences(t) {
@@ -1280,6 +1282,7 @@ function cleanReportInput(b) {
     },
     call: c && ['Buy', 'Sell', 'Hold'].includes(c.action) ? { action: c.action, why: word(c.why, 300) || '' } : null,
     edge: e && num(e.n) != null ? { horizon: num(e.horizon), winRate: num(e.winRate), n: num(e.n), baseWinRate: num(e.baseWinRate) } : null,
+    bands: Array.isArray(b.bands) ? b.bands.slice(0, 6).map(x => x && { days: num(x.days), low: num(x.low), high: num(x.high), earnings: !!x.earnings }).filter(x => x && x.days && x.low != null && x.high != null) : [],
   };
 }
 // Pro lifts the free daily allowance, but not to infinity: each written
@@ -1291,15 +1294,13 @@ const proCapNote = () => `That is today's ${PRO_AI_DAILY} written reports, the d
 
 function reportPrompt(p) {
   const r = p.rating || {}, d = p.drivers;
-  const system = 'You write the one-glance summary on a stock page for active traders. Respond with ONLY a JSON object: {"summary": string}. The summary is AT MOST two short sentences, about 30 words in total. Sentence one: which way the stock leans overall (up, down or mixed) and the one to three strongest reasons, in plain words. Sentence two, only if useful: the main thing pushing the other way, or an upcoming event that could override it. Name only the reasons given to you; never list the other factors, never mention scores, weights or how many factors were weighed, and never invent news, numbers or targets. Say "leans up/down", never "will". Write in plain sentences and do not use em dashes. ' + AI_GUARD;
-  const user = `STOCK: ${p.symbol}\nHORIZON: ${p.strategy === 'daytrade' ? 'the next few days' : 'a swing trade, held 2 to 20 trading days'}\n`
-    + (d ? `OVERALL LEAN: ${d.label}\n${d.lean === 'mixed' ? 'STRONGEST PUSH UP' : 'STRONGEST REASONS FOR IT'}: ${d.reasons.join('; ') || 'none stand out'}\n${d.lean === 'mixed' ? 'STRONGEST PUSH DOWN' : 'PUSHING THE OTHER WAY'}: ${d.against.join('; ') || 'nothing notable'}\n`
-         + (d.earningsIn != null ? `EARNINGS DUE IN ${d.earningsIn} DAYS\n` : '') + (d.opex ? `THIS WEEK: ${d.opex}${d.pin ? ', biggest nearby strike $' + d.pin : ''}\n` : '') + (d.macro ? `DUE WITHIN DAYS: ${d.macro}\n` : '')
-         + (d.exDivIn != null ? `EX-DIVIDEND IN ${d.exDivIn} DAYS\n` : '')
-         + (d.gamma === 'short' ? 'OPTIONS POSITIONING MAY AMPLIFY MOVES\n' : '')
-         + (d.precedent ? `PAST ${d.precedent.kind.toUpperCase()} FOR THIS COMPANY (stock vs the S&P 500 over the following ${p.strategy === 'daytrade' ? 'week' : 'year'}): ${d.precedent.events.map(e => `${e.name} ${e.year}: ${e.excess >= 0 ? '+' : ''}${e.excess} points`).join('; ')}. You may name one as the reason, e.g. "after GTA V in 2013 it beat the market by 40 points". Say it is the past, not a promise.\n` : '')
-      : r.insufficient ? 'Too little price history to read. Say so in one sentence.\n'
-      : `OVERALL LEAN (chart only, nothing else available): ${r.label}\n`)
+  const system = 'You write the one-glance summary on a stock page for swing traders. Respond with ONLY a JSON object: {"summary": string}. The summary is AT MOST two short sentences, about 30 words in total. Sentence one: where the price will likely be a week from now, using the given 80% range in dollars, as an 8 in 10 chance. Sentence two: the one thing most likely to make it move more or less than usual (earnings, a scheduled event, unusual volatility), or that nothing scheduled stands out. Never say or hint which way the price will go: no up, down, rise, fall, bullish, bearish, buy, sell, lean, momentum or trend. No advice, no promises. Plain words, US spelling, no em dashes.';
+  const rg = (p.bands || []).map(x => `${x.days} trading day${x.days === 1 ? '' : 's'}: $${x.low.toFixed(2)} to $${x.high.toFixed(2)}${x.earnings ? ' (widened for earnings)' : ''}`).join('; ');
+  const user = `STOCK: ${p.symbol}\n` + (p.latest != null ? `PRICE NOW: $${p.latest.toFixed(2)}\n` : '')
+    + (rg ? `80% PRICE RANGES: ${rg}\n` : 'NO TESTED RANGE ON THIS CHART. Say to open the daily chart, in one sentence.\n')
+    + (p.tech && p.tech.volatility ? `ANNUAL VOLATILITY: ${p.tech.volatility.annual.toFixed(0)}%\n` : '')
+    + (d ? (d.earningsIn != null ? `EARNINGS DUE IN ${d.earningsIn} DAYS\n` : '') + (d.opex ? `THIS WEEK: ${d.opex}${d.pin ? ', biggest nearby strike $' + d.pin : ''}\n` : '') + (d.macro ? `DUE WITHIN DAYS: ${d.macro}\n` : '')
+         + (d.exDivIn != null ? `EX-DIVIDEND IN ${d.exDivIn} DAYS\n` : '') + (d.gamma === 'short' ? 'OPTIONS POSITIONING MAY AMPLIFY MOVES\n' : '') : '')
     + `Return the JSON now.`;
   return { system, user };
 }
@@ -1491,8 +1492,10 @@ async function handleAnalyze(req, res) {
 
 // ---- Uploaded-chart analysis (Claude vision) ----
 async function callClaudeVision(base64, mediaType) {
-  const system = 'You are a cautious technical-analysis assistant reading a stock chart image. Write in plain sentences and do not use em dashes. Describe what you see: overall trend, notable support/resistance levels, chart patterns, and what the visible momentum suggests. Then say in one sentence whether the visible price action leans up, leans down or is mixed, based ONLY on what is visible; this describes the chart and is not a prediction. End with one short sentence saying this is a mechanical read of one image, not financial advice, and that the trade and its risk belong to the reader. Keep it to 4-6 sentences. If the image is not a stock/price chart, say so instead. ' + AI_GUARD;
-  const user = 'Analyze this chart and give your read plus a buy / sell / mixed description of what it shows.';
+  // No direction (Dec 2 2026): the read says how far and how roughly the
+  // price has been moving, never which way it will go.
+  const system = 'You are a cautious assistant reading a stock chart image for a swing trader. Write in plain sentences, US spelling, and do not use em dashes. Describe only how the price has been moving: the price range visible on the chart (its high and low), how large the typical swings look, notable price levels it has stopped at, and any sudden jumps or gaps. Then, in one sentence, say how wide a range a move over the next week or two could reasonably cover, judging only from the size of the swings visible, and that this is a rough read from a picture. Never say or hint which way the price will go: do not use up, down, bullish, bearish, buy, sell, lean, uptrend, downtrend, momentum or breakout as a forecast. End with one short sentence saying this is a mechanical read of one image, not financial advice, and that the trade and its risk belong to the reader. Keep it under 150 words.';
+  const user = 'Read this chart: how far and how roughly has the price been moving, and how wide a range could a swing trade over the next week or two cover?';
   const body = JSON.stringify({
     model: AI_MODEL, max_tokens: 500, system,
     messages: [{ role: 'user', content: [

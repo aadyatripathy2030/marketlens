@@ -202,18 +202,20 @@
     const f2 = (v) => v == null ? '—' : (+v).toFixed(2);
     const items = [];
     const add = (name, val, note, cls) => items.push({ name, val, note, cls: cls || '' });
-    if (t.rsi14 != null) add('RSI (14)', t.rsi14, t.rsi14 >= 70 ? 'Overbought: stretched up, pullback risk' : t.rsi14 <= 30 ? 'Oversold: stretched down, possible bounce' : t.rsi14 >= 50 ? 'Firm momentum, buyers in control' : 'Soft momentum, sellers leaning in', t.rsi14 >= 70 ? 'bear' : t.rsi14 <= 30 ? 'bull' : t.rsi14 >= 50 ? 'bull' : 'bear');
-    if (t.macd) add('MACD', f2(t.macd.hist), t.macd.hist > 0 ? 'Buy: MACD above its signal line' : 'Sell: MACD below its signal line', t.macd.hist > 0 ? 'bull' : 'bear');
-    if (t.sma && t.sma[20] != null && t.sma[50] != null) add('SMA 20 / 50', f2(t.sma[20]) + ' / ' + f2(t.sma[50]), t.sma[20] > t.sma[50] ? 'Short-term uptrend (20 above 50)' : 'Short-term downtrend (20 below 50)', t.sma[20] > t.sma[50] ? 'bull' : 'bear');
-    if (t.sma && t.sma[200] != null) add('SMA 200', f2(t.sma[200]), t.price > t.sma[200] ? 'Price above 200-day, long-term uptrend' : 'Price below 200-day, long-term downtrend', t.price > t.sma[200] ? 'bull' : 'bear');
-    if (t.ema && t.ema[20] != null && t.ema[50] != null) add('EMA 20 / 50', f2(t.ema[20]) + ' / ' + f2(t.ema[50]), t.ema[20] > t.ema[50] ? 'Fast EMA above slow, momentum up' : 'Fast EMA below slow, momentum down', t.ema[20] > t.ema[50] ? 'bull' : 'bear');
-    if (t.bollinger) { const pb = t.bollinger.pctB; add('Bollinger %B', Math.round(pb * 100) + '%', pb > 1 ? 'Above upper band, overextended' : pb < 0 ? 'Below lower band, oversold stretch' : pb > 0.8 ? 'Near upper band' : pb < 0.2 ? 'Near lower band' : 'Mid-range, no extreme', pb > 1 ? 'bear' : pb < 0 ? 'bull' : ''); }
-    if (t.vwap != null) add('VWAP', f2(t.vwap), t.price > t.vwap ? 'Price above VWAP, buyers in control' : 'Price below VWAP, sellers in control', t.price > t.vwap ? 'bull' : 'bear');
+    // Facts only, no up/down reading (Dec 2 2026): which side of a line the
+    // price is on, never what that is supposed to mean for where it goes.
+    if (t.rsi14 != null) add('RSI (14)', t.rsi14, t.rsi14 >= 70 ? 'Above 70' : t.rsi14 <= 30 ? 'Below 30' : 'Between 30 and 70');
+    if (t.macd) add('MACD', f2(t.macd.hist), t.macd.hist > 0 ? 'MACD above its signal line' : 'MACD below its signal line');
+    if (t.sma && t.sma[20] != null && t.sma[50] != null) add('SMA 20 / 50', f2(t.sma[20]) + ' / ' + f2(t.sma[50]), t.sma[20] > t.sma[50] ? '20-day average above the 50-day' : '20-day average below the 50-day');
+    if (t.sma && t.sma[200] != null) add('SMA 200', f2(t.sma[200]), t.price > t.sma[200] ? 'Price above its 200-day average' : 'Price below its 200-day average');
+    if (t.ema && t.ema[20] != null && t.ema[50] != null) add('EMA 20 / 50', f2(t.ema[20]) + ' / ' + f2(t.ema[50]), t.ema[20] > t.ema[50] ? 'Fast EMA above the slow one' : 'Fast EMA below the slow one');
+    if (t.bollinger) { const pb = t.bollinger.pctB; add('Bollinger %B', Math.round(pb * 100) + '%', pb > 1 ? 'Above the upper band' : pb < 0 ? 'Below the lower band' : pb > 0.8 ? 'Near the upper band' : pb < 0.2 ? 'Near the lower band' : 'Inside the bands'); }
+    if (t.vwap != null) add('VWAP', f2(t.vwap), t.price > t.vwap ? 'Price above VWAP' : 'Price below VWAP');
     if (t.atr != null) add('ATR (14)', f2(t.atr), '~' + (t.atr / t.price * 100).toFixed(1) + '% typical daily move', '');
     if (t.supportResistance) { const s = t.supportResistance; add('Support / Resistance', f2(s.support) + ' / ' + f2(s.resistance), ((t.price - s.support) / t.price * 100).toFixed(1) + '% above support · ' + ((s.resistance - t.price) / t.price * 100).toFixed(1) + '% below resistance', ''); }
     if (t.fibonacci) { const L = t.fibonacci.levels; add('Fibonacci', f2(L['61.8%']) + ' / ' + f2(L['50.0%']) + ' / ' + f2(L['38.2%']), 'Retracement levels (61.8 / 50 / 38.2%)', ''); }
-    if (t.volatility) { const a = t.volatility.annual; add('Volatility', a.toFixed(0) + '%', (a < 25 ? 'Low' : a < 45 ? 'Moderate' : a < 70 ? 'High' : 'Very high') + ', annualized', a >= 45 ? 'bear' : ''); }
-    if (t.trend) add('Trend strength', t.trend.strength + '/100', (t.trend.strength >= 60 ? 'Strong' : t.trend.strength >= 35 ? 'Moderate' : 'Weak') + ' ' + t.trend.direction + 'trend', t.trend.strength >= 35 ? (t.trend.direction === 'up' ? 'bull' : 'bear') : '');
+    if (t.volatility) { const a = t.volatility.annual; add('Volatility', a.toFixed(0) + '%', (a < 25 ? 'Low' : a < 45 ? 'Moderate' : a < 70 ? 'High' : 'Very high') + ', annualized'); }
+    if (t.trend) add('Trend strength', t.trend.strength + '/100', 'How steady the last 30 days\u2019 path has been, either way');
     if (t.volume != null && t.avgVolume != null) add('Volume', (t.volume / 1e6).toFixed(1) + 'M', t.volume > t.avgVolume ? 'Above 20-day average, active' : 'Below average, quiet', '');
     $('techGrid').innerHTML = items.map(it => `<div class="tech-item"><div class="tech-top"><span class="tech-name">${esc(it.name)}</span><span class="tech-val">${esc(String(it.val))}</span></div><div class="tech-note ${it.cls}">${esc(it.note)}</div></div>`).join('');
   }
@@ -230,17 +232,12 @@
       const when = it.daysAgo === 0 ? 'latest bar' : it.daysAgo === 1 ? 'completed 1 day ago' : `completed ${it.daysAgo} days ago`;
       const r = it.record, t = r && r.test;
       let rec = '';
-      if (!t || t.upPct == null) rec = `<p class="pat-rec">Too few past cases to measure.</p>`;
-      else if (crypto) {
-        rec = `<p class="pat-rec">After it, the coin rose over the next 5 days in ${t.upPct}% of ${t.n.toLocaleString()} past cases, against ${t.baseUpPct}% on ordinary days. Crypto has only about nine years of history here, one test period, so we do not count this as a lean either way.</p>`;
-      } else {
-        rec = `<p class="pat-rec">After it, on large US stocks from 2016 to 2026, the stock beat the market over the next 5 trading days in ${t.upPct}% of ${t.n.toLocaleString()} cases, against ${t.baseUpPct}% after ordinary days. `
-          + (r.directionEdge ? `It leaned ${r.directionEdge} in both test periods.` : `No reliable lean either way.`) + `</p>`;
-        if (r.moveSize) {
-          const pct = Math.round(Math.abs(t.volRatio - 1) * 100);
-          rec += `<p class="pat-rec">The next week’s daily moves ran about ${pct}% ${r.moveSize === 'larger' ? 'bigger' : 'smaller'} than usual for the stock, in both test periods. It says how much the price tends to move, not which way.</p>`;
-        }
-      }
+      // Direction is not shown (Dec 2 2026): only what a pattern did to the
+      // size of the next week's moves, and whether the ranges widen for it.
+      if (t && t.volRatio != null && r.moveSize && !crypto) {
+        const pct = Math.round(Math.abs(t.volRatio - 1) * 100);
+        rec = `<p class="pat-rec">After it, the next week’s daily moves ran about ${pct}% ${r.moveSize === 'larger' ? 'bigger' : 'smaller'} than usual for the stock, in both test periods on large US stocks, 2006 to 2026.</p>`;
+      } else rec = `<p class="pat-rec">On its own it has not changed how far the price moves next.</p>`;
       if (it.widens) rec += `<p class="pat-rec">The next-day, one-week and one-month price ranges on this page are widened for it.</p>`;
       return `<div class="pat-item"><div><span class="pat-name">${esc(it.name.charAt(0).toUpperCase() + it.name.slice(1))}</span><span class="pat-when">${esc(when)}</span></div><p class="pat-about">${esc(it.about)}</p>${rec}</div>`;
     }).join('');
@@ -373,7 +370,7 @@
       + `</div>`
       + `<p class="hold-note">${med ? `When the first target was reached, it typically took about ${med} trading day${med === 1 ? '' : 's'}. ` : ''}The target is the same distance from your entry as the stop, so these odds come from how far ${esc(holdData.symbol || 'the stock')} moves, not which way: direction is about a coin flip. A gap can skip past a stop.</p>`;
   }
-  $('holdN').addEventListener('input', () => { holdN = Math.max(2, Math.min(20, +$('holdN').value | 0)); saveHold(); renderHold(); });
+  $('holdN').addEventListener('input', () => { holdN = Math.max(2, Math.min(20, +$('holdN').value | 0)); saveHold(); renderHold(); if (lastData) showChartCall(lastData); });
   $('holdSide').querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => { holdSide = b.dataset.side === 'short' ? 'short' : 'long'; saveHold(); renderHold(); }));
 
   function renderLevels(d) {
@@ -659,12 +656,6 @@
   // any particular reader wanted; these are the same switches, individually.
   const PREFS_KEY = 'chartgauge_prefs';
   const PREF_DEFS = [
-    { k: 'baserate',     on: true,  sel: '.edge-line',      name: 'Measured base rate',
-      desc: 'What happened in the past at scores like today’s on this symbol.' },
-    { k: 'score',        on: true,  sel: '.ai-score-card',  name: 'Indicator score',
-      desc: 'The 0–100 composite and its buy / sell reading.' },
-    { k: 'reason',       on: true,  sel: '.reason',         name: 'One-line summary',
-      desc: 'The sentence under the price that sums up the read.' },
     { k: 'levels',       on: true,  sel: '#levelsCard',     name: 'Stop loss and take profit',
       desc: 'Exit levels derived from ATR and recent swing highs and lows.' },
     { k: 'tiles',        on: false, sel: '.tiles',          name: 'Key figures',
@@ -675,14 +666,12 @@
       desc: 'Candlestick, gap, breakout and chart patterns on the latest bars, with what happened after each in our own test.' },
     { k: 'projection',   on: true,  sel: '#bandsCard',      name: 'Likely price range',
       desc: 'Where the price is likely to be, as a range that has held 8 times in 10. It says how far the price may move, not which way.' },
-    { k: 'thesis',       on: true,  sel: '#thesisCard',     name: 'Bull and bear case',
-      desc: 'The strongest points either way, drawn from the indicators.' },
     { k: 'fundamentals', on: true,  sel: '#fundCard',       name: 'Fundamentals',
       desc: 'Revenue, margins, valuation ratios and company profile.' },
     { k: 'news',         on: true,  sel: '#newsCard',       name: 'News',
       desc: 'Recent headlines for the symbol.' },
     { k: 'summary',      on: true,  sel: '.ai-card:not(.upload-card)', name: 'Written summary',
-      desc: 'The paragraph describing what the indicators say.' },
+      desc: 'Two sentences on where the price will likely land and what could move it more.' },
     { k: 'upload',       on: true,  sel: '.upload-card',    name: 'Read a chart screenshot',
       desc: 'Upload a chart image and have it read.' },
     { k: 'overlays',     on: true,  sel: '#overlays',       name: 'Chart layer buttons',
@@ -2143,19 +2132,21 @@
     const up = lastData.change >= 0;
     $('homeChg').textContent = (up ? '▲ ' : '▼ ') + Math.abs(lastData.change).toFixed(2) + ' (' + lastData.changePct.toFixed(2) + '%)';
     $('homeChg').className = 'chart-chg ' + (up ? 'up' : 'down');
-    // The call and its exits, from the same reading the chart is drawing.
-    const call = lastData.call, L = lastData.levels;
-    if (lastData.locked || !call || !call.action) { $('homeCall').classList.add('hidden'); return; }
-    $('homeCallV').textContent = call.label || call.action;
-    $('homeCallV').className = 'home-call-v ' + (call.tone || 'neutral');
-    markRisk($('homeCall'), leanAccuracy(lastData, call.label));
+    // Where SPY will likely be in a week, and the exits, from the same data
+    // the chart is drawing. No up/down call (Dec 2 2026).
+    const L = lastData.levels, H = lastData.hold, f = (v) => (+v).toFixed(2);
+    const r5 = H && H.ranges && H.ranges.find(x => x.days === 5 && x.low), b5 = (lastData.bands || []).find(x => x.days === 5);
+    const rg = r5 || b5;
+    if (lastData.locked || !rg) { $('homeCall').classList.add('hidden'); return; }
+    $('homeCallV').textContent = `${f(rg.low)} to ${f(rg.high)}`;
+    $('homeCallV').className = 'home-call-v neutral';
     const t = L ? targetsFor(L)[0] : null;
     $('homeCallLv').innerHTML = L
       ? `<span><i class="lv-dot bad"></i>Stop <b>${esc(pxFmt(L.stop))}</b></span>`
         + (t ? `<span><i class="lv-dot good"></i>Target <b>${esc(pxFmt(t.price))}</b></span>` : '')
         + `<span class="muted">${L.direction === 'short' ? 'if you sell short' : 'if you buy'}</span>`
       : '';
-    $('homeCallWhy').textContent = call.why || '';
+    $('homeCallWhy').textContent = `8 in 10 chance SPY closes in this range ${H && H.dates ? 'on ' + fmtDayLong(H.dates[4]) : 'a week from now'}. It says how far the price may move, not which way.`;
     // First time the call shows, it plays in; live refreshes after that don't.
     const hc = $('homeCall');
     if (hc.classList.contains('hidden') && !hc.dataset.played) { hc.dataset.played = '1'; hc.classList.add('hc-in'); }
@@ -2251,22 +2242,26 @@
       t.title = mode ? `Readings like this have been right about ${acc} times in 100 on this stock.` : '';
     });
   }
+  // The headline (Dec 2 2026): where the price will likely land, not which
+  // way it goes. Up/down calls tested at about a coin flip, so none is shown.
+  // It follows the hold chosen in "Your swing trade"; without one (crypto, or
+  // a chart that isn't daily) it uses the 1-week range.
+  function landingFor(d) {
+    if (!d) return null;
+    const H = d.hold, f = (v) => (+v).toFixed(2);
+    const r = H && H.ranges && H.ranges.find(x => x.days === holdN && x.low);
+    if (r) return { k: `Likely by ${fmtDayLong(H.dates[holdN - 1])}`, v: `${f(r.low)} to ${f(r.high)}`, m: `8 in 10 chance it closes in this range, ${holdN} trading days out` };
+    const b = (d.bands || []).find(x => x.days === 5 || x.days === 7);
+    if (b) return { k: 'Likely in 1 week', v: `${f(b.low)} to ${f(b.high)}`, m: '8 in 10 chance it closes in this range' };
+    return null;
+  }
   function showChartCall(d) {
-    const rt = d.rating || {}, v = d.verdict || {}, call = d.call;
-    $('vKicker').textContent = 'Indicators';
-    if (call && call.action) {
-      $('vAction').textContent = call.label || call.action;
-      const fq = call.freq;
-      $('vMeta').textContent = [rt.score != null ? `score ${rt.score}/100` : '', fq ? `higher after ${fq.up} of 100 similar setups (any day: ${fq.base})` + (fq.est != null && fq.est !== fq.up ? ` · fair chance about ${fq.est} in 100` : '') : ''].filter(Boolean).join(' · ');
-      $('verdict').className = 'verdict ' + (call.tone || 'neutral');
-      markRisk($('result'), leanAccuracy(d, call.label));
-    } else {
-      markRisk($('result'), null);
-      $('vAction').textContent = rt.label || v.action || (d.signal && d.signal.label) || '';
-      $('vMeta').textContent = rt.score != null ? rt.score + '/100'
-        : rt.insufficient ? '' : (v.score != null ? 'score ' + v.score : '');
-      $('verdict').className = 'verdict ' + (rt.tone || v.tone || 'neutral');
-    }
+    markRisk($('result'), null);
+    const L = landingFor(d);
+    $('vKicker').textContent = L ? L.k : 'Likely landing';
+    $('vAction').textContent = L ? L.v : '';
+    $('vMeta').textContent = L ? L.m : (d && d.interval !== '1day' ? 'Ranges are measured on the daily chart.' : '');
+    $('verdict').className = 'verdict neutral landing';
   }
   // Called once the report is settled: if no overall lean came with it, the
   // headline falls back to the chart call rather than sitting on "Weighing".
@@ -2274,6 +2269,8 @@
     if (d && !stale(d) && $('vAction').textContent === 'Weighing\u2026') showChartCall(d);
   }
   function applyLean(lean) {
+    // Direction is no longer shown (Dec 2 2026); the headline stays the range.
+    return;
     const d = lastData;
     if (!lean || !lean.label || !d) return;
     const call = d.call, rt = d.rating || {};
@@ -2311,7 +2308,7 @@
     $('conclusion').textContent = j.conclusion || '';
     // The summary is now two sentences and the whole report; the bull and
     // bear columns only show if a report still carries them.
-    $('thesisCard').classList.toggle('hidden', !((j.bull && j.bull.length) || (j.bear && j.bear.length)));
+    $('thesisCard').classList.add('hidden');
   }
 
   // Streams the summary so the panel fills as Claude writes rather than sitting
@@ -3574,6 +3571,7 @@
   }
 
   async function loadRanked() {
+    return;   // the score lists are gone with direction (Dec 2 2026)
     const body = $('rankedBody'), note = $('rankedNote');
     if (!body) return;
     if (body.dataset.loaded) return;
@@ -3791,8 +3789,8 @@
       rows.map(r => `<th data-s="${esc(r.symbol)}">${esc(r.symbol)}<span class="ct-name">${esc(r.name || '')}</span></th>`).join('') + `</tr></thead><tbody>`;
     html += ctRow('Price', rows.map(r => '$' + (+r.price).toFixed(2)));
     html += ctRow('Change', rows.map(r => `<span class="${r.changePct >= 0 ? 'up' : 'down'}">${r.changePct >= 0 ? '+' : ''}${r.changePct.toFixed(2)}%</span>`), true);
-    html += ctRow('Indicator score', rows.map(r => `<span class="ct-score">${r.rating && r.rating.score != null ? r.rating.score + '/100' : '\u2014'}</span>`), true);
-    html += ctRow('Recommendation', rows.map(r => `<span class="ct-rec ${r.rating.tone}">${esc(r.rating.label)}</span>`), true);
+    html += '';
+
     html += ctRow('Risk', rows.map(r => esc(r.rating.risk || '—')));
     if (data.hasFundamentals) CMP_ROWS.forEach(label => html += ctRow(label, rows.map(r => r.metrics ? (r.metrics[label] || '—') : '—')));
     html += `</tbody></table></div>`;
