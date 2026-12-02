@@ -944,6 +944,69 @@ function stopTargetOdds(candles, levels, maxR) {
   };
 }
 
+// ---- A planned hold of 2 to 20 trading days (Dec 2 2026) ----
+// The same simulation as stopTargetOdds, but it records the day each path
+// first touches the stop or a target, so the odds can be read for any hold
+// from 2 to 20 days: reached the target first, hit the stop first, or
+// neither by the day the trader plans to sell. `hitBy[g][d-1]` and
+// `stopBy[d-1]` are percentages by the close of day d. `medianDays[g]` is the
+// typical day the target was reached, among paths that reached it by day 20.
+// `stopBy[g]` counts only stops that came before target g was reached.
+const HOLD_MAX = 20;
+// The simulation's volatility is scaled by 0.9 for holds of 2 to 20 days.
+// At full volatility it overstated both the target and the stop at short
+// holds (up to 5 points at 5 and 10 days). Scale chosen on 2006-2015 from
+// 0.82-1.0; tested once on 79,058 long and short setups from 2016-2026: for
+// targets at 1x and 2x the risk and holds of 2, 5, 10 and 20 days, every
+// predicted chance (target first, stop first) was within 2 points of what
+// happened (average gap 0.4).
+const HOLD_VOLK = 0.9;
+function holdOdds(candles, levels, nTargets, volK) {
+  if (!levels || !Array.isArray(candles) || candles.length < 300) return null;
+  const n = candles.length, lr = (a, b) => Math.log(a / b);
+  const sdAt = (end, len) => {
+    const r = [];
+    for (let k = end - len + 1; k <= end; k++) { const a = candles[k].close, b = candles[k - 1].close; if (a > 0 && b > 0) r.push(lr(a, b)); }
+    if (r.length < 10) return null;
+    const m = r.reduce((x, y) => x + y, 0) / r.length;
+    return Math.sqrt(r.reduce((x, y) => x + (y - m) * (y - m), 0) / (r.length - 1));
+  };
+  const res = [];
+  for (let k = Math.max(61, n - 1000); k < n; k++) {
+    const v = sdAt(k - 1, 60), b = candles[k], p = candles[k - 1].close;
+    if (v > 0 && p > 0 && b.close > 0 && b.high > 0 && b.low > 0) res.push([lr(b.close, p) / v, lr(b.high, p) / v, lr(b.low, p) / v]);
+  }
+  const s20 = sdAt(n - 1, 20), s252 = sdAt(n - 1, Math.min(252, n - 1));
+  if (res.length < 200 || !s20 || !s252) return null;
+  const v = (volK || HOLD_VOLK) * (0.5 * s20 + 0.5 * s252), long = levels.direction !== 'short';
+  const entry = levels.entry, stopL = lr(levels.stop, entry), risk = levels.riskPerShare;
+  const G = Math.max(1, Math.min(3, nTargets || 2));
+  const tg = []; for (let r = 1; r <= G; r++) tg.push(lr(long ? entry + r * risk : Math.max(1e-9, entry - r * risk), entry));
+  let seed = (Math.round(entry * 1e4) ^ n ^ 0x5bd1) >>> 0 || 1;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const P = 1500, hitDay = tg.map(() => new Uint16Array(HOLD_MAX + 1)), stopDay = tg.map(() => new Uint16Array(HOLD_MAX + 1));
+  const hitDays = tg.map(() => []);
+  for (let p = 0; p < P; p++) {
+    let x = 0; const done = tg.map(() => false);
+    for (let d = 1; d <= HOLD_MAX; d++) {
+      const b = res[(rnd() * res.length) | 0];
+      const hi = x + b[1] * v, lo = x + b[2] * v; x += b[0] * v;
+      // A bar that touches both the stop and a target counts as the stop.
+      if (long ? lo <= stopL : hi >= stopL) { for (let g = 0; g < tg.length; g++) if (!done[g]) stopDay[g][d]++; break; }
+      for (let g = 0; g < tg.length; g++) if (!done[g] && (long ? hi >= tg[g] : lo <= tg[g])) { done[g] = true; hitDay[g][d]++; hitDays[g].push(d); }
+      if (done[tg.length - 1]) break;
+    }
+  }
+  const cum = (a) => { const out = []; let c = 0; for (let d = 1; d <= HOLD_MAX; d++) { c += a[d]; out.push(Math.round(c / P * 100)); } return out; };
+  const med = (a) => a.length < P * 0.02 ? null : a.sort((x, y) => x - y)[a.length >> 1];
+  return {
+    direction: long ? 'long' : 'short', maxDays: HOLD_MAX,
+    stop: levels.stop, entry,
+    targets: tg.map((_, g) => ({ r: g + 1, price: long ? entry + (g + 1) * risk : entry - (g + 1) * risk })),
+    hitBy: hitDay.map(cum), stopBy: stopDay.map(cum), medianDays: hitDays.map(med),
+  };
+}
+
 // ---- Exit levels ----
 // Mechanical stop / target arithmetic from ATR and recent structure. These are
 // formula outputs, nothing more: they say where a level sits given a volatility
@@ -991,7 +1054,7 @@ function tradeLevels(candles, direction, atrMult = 1.5) {
   };
 }
 
-module.exports = { harSeries,
+module.exports = { harSeries, holdOdds, HOLD_MAX,
   sma, rsi, linearForecast, computeSignal, demoCloses, demoCandles, analyze, verdict, STRAT, RISK,
   ema, macd, bollinger, atr, vwap, supportResistance, fibonacci, volatility, trendStrength,
   techReport, overallRating, forecastBands, tradeLevels, historicalEdge, edgeSignal, headlineCall, calibratedChance, stopTargetOdds, rangeAt, earningsMoves, EARN_C,

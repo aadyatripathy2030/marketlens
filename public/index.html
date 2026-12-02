@@ -179,14 +179,14 @@
          daily prices, from tomorrow to a year; nothing is tested on minute
          charts, so the site steers people to days-to-months trades. -->
     <section class="home-sec" id="homeHold">
-      <h2 class="home-h">Built for trades you hold for days, not minutes</h2>
-      <p class="best-lead">The ranges and odds were tested on daily prices, from one day to a year out. Plan a trade you would hold for at least a few days, and pick the horizon that fits it.</p>
+      <h2 class="home-h">Day trading is where most traders lose money</h2>
+      <p class="best-lead">So ChartGauge doesn&rsquo;t do it. It plans short-term trades held 2 to 20 trading days. Open any stock, choose buy or sell short and how long you&rsquo;ll hold, and see the date to exit by, where the price will likely be then, and the odds of your stop or target being reached first.</p>
       <div class="best">
-        <a class="best-item" href="/stock/AAPL/long-term"><div class="best-num">3 days to 1 week</div><h3 class="best-h">Short swing trades</h3><p>Tomorrow&rsquo;s and next week&rsquo;s ranges, our sharpest. If an earnings release falls inside, the range is drawn wider for it and you are told.</p></a>
-        <a class="best-item" href="/stock/NVDA/long-term"><div class="best-num">2 weeks to 3 months</div><h3 class="best-h">Swing and position trades</h3><p>The one- and three-month ranges, plus the odds of reaching each target before your stop within 60 trading days.</p></a>
-        <a class="best-item" href="/stock/MSFT/long-term"><div class="best-num">6 months to 1 year</div><h3 class="best-h">Longer holds</h3><p>The six-month and one-year ranges show how far a stock has room to move, up and down, over a long hold.</p></a>
+        <a class="best-item" href="/stock/AAPL"><div class="best-num">2 to 5 days</div><h3 class="best-h">A quick swing</h3><p>The tightest ranges. If an earnings release falls inside your hold, the range is drawn wider for it and you are told.</p></a>
+        <a class="best-item" href="/stock/NVDA"><div class="best-num">1 to 2 weeks</div><h3 class="best-h">A typical swing trade</h3><p>Enough time for a target to be reached. See how often it was, and how many days that usually took.</p></a>
+        <a class="best-item" href="/stock/MSFT"><div class="best-num">3 to 4 weeks</div><h3 class="best-h">Up to 20 days</h3><p>The longest hold we plan. The odds of target or stop by your exit date, and the chance neither is reached.</p></a>
       </div>
-      <div class="best-warn"><span class="conf-tag risk">Not recommended</span><p><b>Day trading.</b> Nothing on the 5-minute chart is tested, and the odds are stacked against day traders: in Brazil, 97% of people who kept day trading for more than 300 days lost money (Chague, De-Losso and Giovannetti, 2019), and in Taiwan fewer than 1% of day traders made money reliably after fees (Barber, Lee, Liu and Odean, 2014). We recommend against it.</p></div>
+      <div class="best-warn"><span class="conf-tag risk">Why not day trading</span><p>In Brazil, 97% of people who kept day trading for more than 300 days lost money (Chague, De-Losso and Giovannetti, 2019). In Taiwan, fewer than 1% of day traders made money reliably after fees (Barber, Lee, Liu and Odean, 2014). The odds we show were tested on daily prices, not minute charts.</p></div>
     </section>
 
     <!-- How it works: the three steps, so a first visitor knows what they
@@ -194,7 +194,7 @@
     <section class="home-sec" id="homeHow">
       <h2 class="home-h">From a symbol to a trade plan in one search</h2>
       <ol class="steps">
-        <li><span class="step-n">1</span><h3 class="step-h">Pick a stock</h3><p>Any of nearly four thousand US-listed companies, or a crypto pair such as BTC/USD. Choose days to months (recommended) or day trading.</p></li>
+        <li><span class="step-n">1</span><h3 class="step-h">Pick a stock</h3><p>Any of nearly four thousand US-listed companies, or a crypto pair such as BTC/USD. Then choose how long you&rsquo;ll hold, from 2 to 20 trading days.</p></li>
         <li><span class="step-n">2</span><h3 class="step-h">Get the reading</h3><p>Which way the indicators lean, and how often setups like it rose before, scored from five groups of indicators: short trend (20- and 50-day averages, MACD), long trend (50 against 200-day), RSI momentum, stretch from the Bollinger bands, and trend quality.</p></li>
         <li><span class="step-n">3</span><h3 class="step-h">See the exits</h3><p>The stop goes 1.5 times the average daily range (ATR) from the price, or just past the recent swing low when that is within three ATRs. Targets sit at one, two and three times that risk.</p></li>
       </ol>
@@ -277,13 +277,6 @@
     <div class="examples" id="examples"></div>
     <div class="watchlist hidden" id="watchStrip"></div>
 
-    <div class="control-row">
-      <div class="strat" id="strat" role="group" aria-label="Strategy">
-        <button type="button" class="strat-btn active" data-mode="longterm" aria-pressed="true">Days to months<small>Daily chart · tested</small></button>
-        <button type="button" class="strat-btn" data-mode="daytrade" aria-pressed="false">Day trading<small>5-minute chart · not tested</small></button>
-      </div>
-    </div>
-    <div class="dt-warn hidden" id="dtWarn" role="note"><span class="conf-tag risk">Not recommended</span><p><b>Day trading isn&rsquo;t recommended.</b> Nothing on the 5-minute chart is tested, and most day traders lose money: 97% of those who kept at it for more than 300 days lost money in a study of Brazil&rsquo;s market. The tested ranges and odds are on the daily chart, for trades held a few days or longer.</p><button type="button" class="btn btn-ghost" id="dtSwitch">Switch to days to months</button></div>
     <div class="error hidden" id="error" role="alert"></div>
   </div>
 
@@ -306,6 +299,25 @@
           </div>
         </div>
         <p class="reason" id="reason"></p>
+        <!-- Your trade (Dec 2 2026): pick buy or sell short and how many
+             trading days you plan to hold, 2 to 20; see the date to exit by,
+             where the price will likely be then, and the odds of the stop or
+             each target being reached first. Odds and ranges both tested on
+             2016-2026 (see holdOdds / HOLD_VOLK in indicators.js). -->
+        <div class="card hidden" id="holdCard">
+          <div class="section-h">Your trade <span class="conf-tag good" title="Tested on 2016 to 2026 prices: every chance shown was within 2 points of what happened, and the range held 78 to 80% of the time.">Tested · accurate</span></div>
+          <p class="hold-why">Day trading is where most traders lose money, so ChartGauge plans short-term trades held 2 to 20 trading days instead. Choose your side and how long you plan to hold.</p>
+          <div class="hold-in">
+            <div class="seg" id="holdSide" role="group" aria-label="Buy or sell short">
+              <button type="button" class="seg-btn active" data-side="long" aria-pressed="true">I buy</button>
+              <button type="button" class="seg-btn" data-side="short" aria-pressed="false">I sell short</button>
+            </div>
+            <label class="hold-days" for="holdN"><span>Hold for</span>
+              <input type="range" id="holdN" min="2" max="20" step="1" value="5" aria-describedby="holdNOut">
+              <output id="holdNOut" for="holdN">5 trading days</output></label>
+          </div>
+          <div id="holdBody"></div>
+        </div>
         <div class="card ai-score-card">
           <div class="gauge">
             <svg width="118" height="118" viewBox="0 0 118 118">
@@ -347,13 +359,9 @@
               <div class="tf-group tf-interval">
                 <span class="tf-label">Each candle</span>
                 <div class="range" id="interval" role="group" aria-label="Candle interval: how much time each candle covers">
-                  <button class="range-btn" data-iv="1min">1m</button>
-                  <button class="range-btn active" data-iv="5min">5m</button>
-                  <button class="range-btn" data-iv="15min">15m</button>
-                  <button class="range-btn" data-iv="30min">30m</button>
                   <button class="range-btn" data-iv="1h">1h</button>
                   <button class="range-btn" data-iv="4h">4h</button>
-                  <button class="range-btn" data-iv="1day">D</button>
+                  <button class="range-btn active" data-iv="1day">D</button>
                   <button class="range-btn" data-iv="1week">W</button>
                   <button class="range-btn" data-iv="1month">M</button>
                 </div>

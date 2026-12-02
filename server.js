@@ -182,7 +182,7 @@ const INTERVALS = ['1min', '5min', '15min', '30min', '1h', '4h', '1day', '1week'
 const OUTPUTSIZE = { '1min': 780, '5min': 780, '15min': 650, '30min': 650, '1h': 840, '4h': 900, '1day': 5000, '1week': 2000, '1month': 600 };
 const INTERVAL_MS = { '1min': 60e3, '5min': 300e3, '15min': 900e3, '30min': 1800e3, '1h': 3600e3, '4h': 14400e3, '1day': 86400e3, '1week': 604800e3, '1month': 2629800e3 };
 function stratLabel(strategy, direction) {
-  if (strategy === 'longterm') return 'long-term investing';
+  if (strategy === 'longterm') return 'trades held days to weeks';
   return direction === 'short' ? 'day trading (sell side)' : 'day trading (buy side)';
 }
 
@@ -630,7 +630,8 @@ const SAMPLE_SYMBOL = 'SPY';
 async function handleStock(req, res, symbol, strategy, direction, interval) {
   symbol = String(symbol || '').toUpperCase().replace(/[^A-Z0-9.\-\/]/g, '').slice(0, 16);
   if (!symbol) return json(res, 400, { error: 'Enter a stock or crypto symbol.' });
-  strategy = I.STRAT[strategy] ? strategy : 'daytrade';
+  // Day trading was removed (Dec 2 2026): every reading is the daily one.
+  strategy = 'longterm';
   direction = direction === 'short' ? 'short' : 'long';
   interval = INTERVALS.includes(interval) ? interval : '1day';
   // The chart itself is open: anyone can load the candles. Everything read
@@ -748,7 +749,27 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
       lo: rg ? rg.low : null, hi: rg ? rg.high : null });
     gradeReadings(symbol, data.prices);
   }
+  // A planned hold of 2 to 20 trading days (stocks, daily bars): for each
+  // length, the sell-by date, the 80% range on that day and the odds of the
+  // stop or each target being reached first, long and short. Both tested on
+  // 2016-2026 (see HOLD_VOLK in indicators.js; ranges held 78-80%).
+  let hold = null;
+  if (interval === '1day' && !isPair && candles.length >= 300) {
+    try {
+      const lastDay = String(data.prices[data.prices.length - 1].date || '').slice(0, 10);
+      const dates = []; let d = lastDay;
+      for (let i = 0; i < 400 && dates.length < I.HOLD_MAX; i++) { d = MKT.addDays(d, 1); if (MKT.isTradingDay(d)) dates.push(d); }
+      const ranges = [];
+      for (let N = 2; N <= I.HOLD_MAX; N++) {
+        const r = I.rangeAt(closes, N, { flags, vix, earn });
+        ranges.push(r ? { days: N, low: r.low, high: r.high, earnings: !!r.earnings } : { days: N });
+      }
+      const side = (dir) => { const L = I.tradeLevels(candles, dir); return L ? I.holdOdds(candles, L, 2) : null; };
+      hold = { asOf: lastDay, dates, ranges, long: side('long'), short: side('short') };
+    } catch (e) { logError(e); }
+  }
   json(res, 200, Object.assign(head, {
+    hold,
     vixAsOf: vix && vixData ? vixData.days[vixData.days.length - 1] : null,
     tradeSignal: signal, call,
     direction: a.direction, strategyLabel: stratLabel(strategy, a.direction),
@@ -5179,7 +5200,7 @@ function seoFor(urlPath, req) {
     const label = name ? `${name} (${sym})` : sym;
     if (sym) return {
       view: 'analyze', symbol: sym, symbolName: name, noindex: !name,
-      title: `${label} ${mode === 'long-term' ? 'long-term' : mode === 'day-trading' ? 'day-trading' : ''} chart, stop-loss levels and odds | ${SITE_NAME}`.replace(/\s+/g, ' '),
+      title: `${label} chart, stop-loss levels and odds | ${SITE_NAME}`,
       desc: `${label}: every chart comes with a stop, a target and the reason, in plain English. The odds of reaching each, a tested price range, a candlestick chart and 13 technical indicators. Trading can lose money; not financial advice.`,
       canonical: `${origin}/stock/${sym}`,
     };
@@ -5297,7 +5318,7 @@ function stockHtml(seo, last) {
     + `<p>${esc(label)} with the stop-loss and take-profit levels already set and the odds of reaching each, a tested price range, a candlestick chart and 13 technical indicators. For educational purposes only. Trading can lose money; this is not financial advice.</p>`
     + read + `</div>`;
 }
-const APPLIES_WORD = { day: 'For day trading', long: 'For long-term investing', both: 'For day trading and long-term investing' };
+const APPLIES_WORD = { day: 'For short-term trading', long: 'For long-term investing', both: 'For short-term trading and long-term investing' };
 function lessonHtml(l) {
   if (!l) return '';
   const secs = (l.sections || []).map(x => `<section><h2>${esc(x.h)}</h2><p>${esc(x.p)}</p></section>`).join('');

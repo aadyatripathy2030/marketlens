@@ -336,6 +336,46 @@
   // and repeats the plan. Practice orders have no stop or target of their
   // own, so the plan is shown as a reminder, not placed.
   let practicePlan = null, practicePending = null, planMsg = '';
+  // ---- Your trade: a planned hold of 2 to 20 trading days ----
+  let holdSide = 'long', holdN = 5, holdData = null;
+  try { const v = JSON.parse(localStorage.getItem('cg_hold') || 'null'); if (v) { if (v.side === 'short') holdSide = 'short'; if (v.n >= 2 && v.n <= 20) holdN = v.n | 0; } } catch (e) {}
+  const saveHold = () => { try { localStorage.setItem('cg_hold', JSON.stringify({ side: holdSide, n: holdN })); } catch (e) {} };
+  function fmtDayLong(iso) { try { return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); } catch (e) { return iso; } }
+  function renderHold(d) {
+    if (d !== undefined) holdData = d;
+    const H = holdData && holdData.hold, card = $('holdCard');
+    if (!card) return;
+    const side = H && H[holdSide];
+    if (!H || !side || !H.dates || !H.ranges) { card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    $('holdN').value = holdN;
+    $('holdNOut').textContent = `${holdN} trading days`;
+    card.querySelectorAll('.seg-btn').forEach(b => { const on = b.dataset.side === holdSide; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    const ccy = holdData.currency || '', f = (v) => (+v).toFixed(2), N = holdN, long = holdSide === 'long';
+    const pc = (a, b) => { const x = (b / a - 1) * 100; return (x >= 0 ? '+' : '') + x.toFixed(1) + '%'; };
+    const exitDay = H.dates[N - 1], rg = H.ranges.find(r => r.days === N);
+    const t = side.targets, k = N - 1;
+    const hit1 = side.hitBy[0][k], stop1 = side.stopBy[0][k], neither = Math.max(0, 100 - hit1 - stop1);
+    const hit2 = side.hitBy[1] ? side.hitBy[1][k] : null;
+    const med = side.medianDays && side.medianDays[0];
+    const e = holdData.earnings;
+    const earnIn = e && e.next && e.inDays != null && e.inDays >= 0 && e.inDays <= N;
+    const stat = (label, val, sub, cls) => `<div class="hold-stat ${cls || ''}"><div class="hold-stat-l">${label}</div><div class="hold-stat-v">${val}</div>${sub ? `<div class="hold-stat-s">${sub}</div>` : ''}</div>`;
+    $('holdBody').innerHTML =
+      `<div class="hold-exit"><span class="hold-exit-l">${long ? 'Sell by the close on' : 'Buy back by the close on'}</span><span class="hold-exit-d">${esc(fmtDayLong(exitDay))}</span><span class="hold-exit-s">${N} trading days after ${esc(fmtDayShort(H.asOf))}, skipping weekends and market holidays</span></div>`
+      + (rg && rg.low ? `<p class="hold-range">By then the price will likely be between <b>${f(rg.low)}</b> and <b>${f(rg.high)}</b> ${esc(ccy)} <span class="muted">(${pc(side.entry, rg.low)} to ${pc(side.entry, rg.high)}, 8 in 10 chance)</span>.</p>` : '')
+      + (earnIn ? `<p class="hold-earn"><b>Earnings inside your hold:</b> ${esc(fmtDayShort(e.next))}. Stocks can jump on a release, so the range above is drawn wider for it.</p>` : '')
+      + `<div class="hold-grid">`
+      + stat(`Stop · ${f(side.stop)}`, `${stop1}%`, `chance it is hit first (${pc(side.entry, side.stop)})`, 'bad')
+      + stat(`Target · ${f(t[0].price)}`, `${hit1}%`, `chance it is reached first (${pc(side.entry, t[0].price)})`, 'good')
+      + (hit2 != null && t[1] ? stat(`Bigger target · ${f(t[1].price)}`, `${hit2}%`, `chance it is reached first (${pc(side.entry, t[1].price)})`, 'good') : '')
+      + stat('Neither by then', `${neither}%`, `no stop and no first target: you would ${long ? 'sell' : 'buy back'} at that day&rsquo;s price`)
+      + `</div>`
+      + `<p class="hold-note">${med ? `When the first target was reached, it typically took about ${med} trading day${med === 1 ? '' : 's'}. ` : ''}The target is the same distance from your entry as the stop, so these odds come from how far ${esc(holdData.symbol || 'the stock')} moves, not which way: direction is about a coin flip. A gap can skip past a stop.</p>`;
+  }
+  $('holdN').addEventListener('input', () => { holdN = Math.max(2, Math.min(20, +$('holdN').value | 0)); saveHold(); renderHold(); });
+  $('holdSide').querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => { holdSide = b.dataset.side === 'short' ? 'short' : 'long'; saveHold(); renderHold(); }));
+
   function renderLevels(d) {
     const L = d && d.levels;
     if (!L) { $('levelsCard').classList.add('hidden'); return; }
@@ -592,7 +632,8 @@
   // 5-minute candles, long-term on daily ones. Switching strategy moves the
   // candle size with it, since a 50/200-day trend read off 5-minute candles is
   // not the thing the tab is offering.
-  const STRATEGY_INTERVAL = { daytrade: '5min', longterm: '1day' };
+  // Day trading is gone (Dec 2 2026): one view, on daily candles.
+  const STRATEGY_INTERVAL = { longterm: '1day' };
   const INTRADAY = new Set(['1min', '5min', '15min', '30min', '1h', '4h']);
   // Days to months by default (Dec 2 2026): the tested ranges and odds are
   // on daily prices, and the site recommends against day trading.
@@ -800,17 +841,12 @@
 
   // Strategy tabs (Day trading / Long-term). Long-term is long-only, so the
   // Long/Short toggle only shows for day trading.
-  function setStrategy(mode) {
-    if (!STRATEGY_INTERVAL[mode]) return;
-    strategy = mode;
-    $('strat').querySelectorAll('.strat-btn').forEach(x => {
-      const on = x.dataset.mode === mode;
-      x.classList.toggle('active', on);
-      x.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-    $('dtWarn').classList.toggle('hidden', mode !== 'daytrade');
-    const iv = STRATEGY_INTERVAL[strategy];
-    if (iv && iv !== interval) {
+  // One view since day trading was removed (Dec 2 2026). Old links that end
+  // in /day-trading or /long-term still open, on the daily chart.
+  function setStrategy() {
+    strategy = 'longterm';
+    const iv = STRATEGY_INTERVAL.longterm;
+    if (iv !== interval) {
       interval = iv;
       viewCandles = INTRADAY.has(interval) ? DEFAULT_CANDLES : null;
       syncIntervalButtons();
@@ -818,19 +854,8 @@
       syncPressed('range');
     }
   }
-  $('dtSwitch').addEventListener('click', () => {
-    setStrategy('longterm');
-    if (lastData) run(lastData.symbol);
-  });
-  $('strat').querySelectorAll('.strat-btn').forEach(b => b.addEventListener('click', () => {
-    setStrategy(b.dataset.mode);
-    if (lastData) run(lastData.symbol);
-  }));
-  // Each strategy has its own address for a chart, so a link says which one
-  // it is showing: /stock/AAPL/day-trading or /stock/AAPL/long-term.
-  const MODE_SLUG = { daytrade: 'day-trading', longterm: 'long-term' };
-  const SLUG_MODE = { 'day-trading': 'daytrade', 'long-term': 'longterm' };
-  const stockPath = (sym) => '/stock/' + sym + '/' + (MODE_SLUG[strategy] || 'long-term');
+  const SLUG_MODE = { 'day-trading': 'longterm', 'long-term': 'longterm' };
+  const stockPath = (sym) => '/stock/' + sym;
   // The markup ships one interval marked active; this is what keeps that
   // marker true after the state changes it.
   // aria-pressed follows the active class, so a screen reader hears which
@@ -2074,7 +2099,7 @@
       else $('risk').className = 'risk hidden';
       $('note').textContent = d.note || '';
       $('result').classList.remove('hidden');
-      resetView(); drawChart(); revealChart(); tiles(d); renderTech(d.tech); renderPatterns(d.patterns); renderBands(d.bands, d.earnings); renderLevels(d);
+      resetView(); drawChart(); revealChart(); tiles(d); renderTech(d.tech); renderPatterns(d.patterns); renderBands(d.bands, d.earnings); renderHold(d); renderLevels(d);
       { const v = $("verdict"); if (v) { v.classList.remove("cg-settle"); void v.offsetWidth; v.classList.add("cg-settle"); } }
       announce(`Analysis loaded for ${d.symbol || symbol}.`);
       setAnalysisPending();
@@ -4623,7 +4648,7 @@
   // Which style of investing a lesson is for. A filter asks "what applies to
   // me", so picking Day trading includes the lessons marked for both — the
   // point is relevance, not exclusivity.
-  const APPLIES_LABEL = { day: 'Day trading', long: 'Long-term', both: 'Both' };
+  const APPLIES_LABEL = { day: 'Short-term trading', long: 'Long-term', both: 'Both' };
   let learnFilter = 'all';
   try { const f = localStorage.getItem('chartgauge_learn_filter'); if (f) learnFilter = f; } catch (e) {}
   const lessonMatches = (l) => learnFilter === 'all' || l.applies === 'both' || l.applies === learnFilter;
@@ -4631,7 +4656,7 @@
   function renderLearnGrid() {
     if (!LESSONS.length) { $('learnHost').innerHTML = skelLines(6); ensureLessons().then(() => { if (LESSONS.length) renderLearnGrid(); else $('learnHost').innerHTML = `<p class="compare-note">Couldn\u2019t load the lessons. Check your connection and reload.</p>`; }); return; }
     const shown = LESSONS.filter(lessonMatches);
-    const tabs = [['all', 'All lessons'], ['day', 'Day trading'], ['long', 'Long-term']].map(([k, label]) => {
+    const tabs = [['all', 'All lessons'], ['day', 'Short-term trading'], ['long', 'Long-term']].map(([k, label]) => {
       const n = LESSONS.filter(l => k === 'all' || l.applies === 'both' || l.applies === k).length;
       return `<button type="button" class="learn-tab${k === learnFilter ? ' active' : ''}" data-f="${k}">${esc(label)} <span class="learn-tab-n">${n}</span></button>`;
     }).join('');
