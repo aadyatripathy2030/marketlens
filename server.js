@@ -718,7 +718,7 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
   let earn = null;
   // Live prices only: on demo prices the past moves would be made up.
   if (interval === '1day' && !isPair && source === 'live') { try { earn = await earningsFor(symbol, data.prices); } catch (e) { logError(e); } }
-  const bands = interval === '1day' ? I.forecastBands(closes, { crypto: isPair, flags, vix, earn }) : [];
+  const bands = interval === '1day' ? I.forecastBands(closes, { crypto: isPair, flags, vix, earn, ohlc: candles }) : [];
   const levels = I.tradeLevels(candles, a.direction);
   // What actually happened, historically, at scores like today's. Roughly 50ms
   // on a full series; null when there is not enough history to say anything.

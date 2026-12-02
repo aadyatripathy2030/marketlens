@@ -683,6 +683,55 @@ const VIX_BETA = [0.5, 0.4, 0.4, 0, 0, 0];
 // is left alone: the factor chosen on 2016-2020 over-covered afterwards.
 const CRYPTO_K = [1, 1, 1.10, 1];
 
+// Stocks, tomorrow and 1 week (Dec 2 2026): a HAR forecast replaces the
+// blend above. HAR (Corsi 2009) regresses future variance on recent
+// variance at three speeds (last day + week, month, year), here measured
+// from each bar's open, high, low and close (overnight gap plus a Rogers-
+// Satchell intraday term, the Yang-Zhang recipe), plus the VIX ratio and the
+// last week's drop (volatility rises more after falls). Fit by least squares
+// on 2006-2015 across 127 large US stocks and funds; the multipliers are the
+// 10th/90th percentiles of moves in those units. Tested once on 2016-2026
+// with the same self-correction, against the blend as shipped:
+//   tomorrow: 80.0% -> 79.9% held, average width 4.05% -> 3.98% (1.7% narrower)
+//   1 week:   79.7% -> 79.6% held, average width 9.40% -> 9.19% (2.2% narrower)
+// It held 79-82% in calm and stormy markets, on pattern days and on funds.
+// The pattern widening is not applied on top: HAR already sees those days
+// (with it, pattern days held 84-85%). From a month on, HAR's calm/stormy
+// balance was worse than the blend's, so the blend stays there; crypto too.
+// Coefficients: [const, last day + 5-day mean, 22-day mean, 252-day mean
+// (logs of daily variance), log VIX ratio, 5-day log return if negative].
+const HAR = {
+  0: { coef: [-2.6501, 0.35544, 0.071633, 0.47690, 1.11667, -3.01880], mult: [-2.46953, 2.55657] },
+  1: { coef: [-1.49523, 0.25617, 0.116482, 0.52441, 0.98334, -2.77994], mult: [-1.38337, 1.46578] },
+};
+// Per-bar inputs for HAR from daily bars {open, high, low, close}.
+function harSeries(bars) {
+  const n = bars.length, dv = new Float64Array(n), neg5 = new Float64Array(n);
+  const m5 = new Float64Array(n), m22 = new Float64Array(n), m252 = new Float64Array(n);
+  for (let i = 1; i < n; i++) {
+    const p = bars[i - 1].close, o = bars[i].open, c = bars[i].close;
+    const h = Math.max(bars[i].high, o, c), l = Math.min(bars[i].low, o, c);
+    const r = p > 0 && c > 0 ? Math.log(c / p) : 0;
+    if (!(p > 0 && o > 0 && c > 0 && l > 0) || !(h > l)) { dv[i] = r * r; continue; }
+    const g = Math.log(o / p), oc = Math.log(c / o);
+    // An open far from both closes is a data seam (an unadjusted split or a
+    // bad print), not a real gap: fall back to the close-to-close move.
+    if (Math.abs(g) > 0.2 && Math.abs(r) < Math.abs(g) / 2) { dv[i] = r * r; continue; }
+    dv[i] = g * g + 0.14 * oc * oc + 0.86 * (Math.log(h / c) * Math.log(h / o) + Math.log(l / c) * Math.log(l / o));
+  }
+  const mean = (len, out) => { let s = 0; for (let i = 1; i < n; i++) { s += dv[i]; if (i > len) s -= dv[i - len]; if (i >= len) out[i] = s / len; } };
+  mean(5, m5); mean(22, m22); mean(252, m252);
+  for (let i = 5; i < n; i++) { const a = bars[i - 5].close, b = bars[i].close; neg5[i] = a > 0 && b > 0 ? Math.min(0, Math.log(b / a)) : 0; }
+  return { dv, m5, m22, m252, neg5 };
+}
+const lnv = (x) => Math.log(Math.max(x, 1e-10));
+function harSd(hs, i, slot, vr) {
+  const k = HAR[slot].coef;
+  const z = k[0] + k[1] * lnv(hs.dv[i] + hs.m5[i]) + k[2] * lnv(hs.m22[i]) + k[3] * lnv(hs.m252[i])
+    + k[4] * Math.log(vr > 0 ? vr : 1) + k[5] * hs.neg5[i];
+  return hs.m252[i] > 0 ? Math.sqrt(Math.exp(z)) : 0;
+}
+
 // Rolling 20-day and 252-day volatility of daily log returns at every bar.
 function volSeries(closes) {
   const n = closes.length, r = new Float64Array(n), s20 = new Float64Array(n), s252 = new Float64Array(n);
@@ -706,7 +755,9 @@ function bandFor(closes, vs, h, slot, o) {
   const vix = !crypto && o && o.vix && VIX_BETA[slot] ? o.vix : null, vb = VIX_BETA[slot];
   const n = closes.length, w = shortWeight(slot), [ml, mu] = BAND80[slot];
   const eta = ACI_ETA / Math.sqrt(h), wk = WIDEN[slot] || 1, ck = crypto ? (CRYPTO_K[slot] || 1) : 1;
+  const hs = !crypto && o && o.har && HAR[slot] ? o.har : null;
   const sig = (i) => w * vs.s20[i] + (1 - w) * vs.s252[i];
+  const [hl, hu] = hs ? HAR[slot].mult : [ml, mu];
   let aL = 0, aU = 0;
   // Replay exactly as tested: at each bar, first score the range made h bars
   // ago (as it stood then), then make today's with the current correction.
@@ -717,6 +768,12 @@ function bandFor(closes, vs, h, slot, o) {
       const y = Math.log(closes[i] / closes[j]);
       aL += eta * ((y < lo[j] ? 1 : 0) - 0.1);
       aU += eta * ((y > up[j] ? 1 : 0) - 0.1);
+    }
+    if (hs) {
+      const v = harSd(hs, i, slot, o.vix ? o.vix[i] : 0); if (!(v > 0)) continue;
+      const sd = v * Math.sqrt(h);
+      lo[i] = hl * sd * Math.exp(aL); up[i] = hu * sd * Math.exp(aU); made[i] = 1;
+      continue;
     }
     const v = sig(i); if (!(v > 0)) continue;
     const vr = vix ? vix[i] : 0;
@@ -807,11 +864,17 @@ function forecastBands(closes, opts) {
   const vs = volSeries(closes);
   if (!(vs.s20[n - 1] > 0) || !(vs.s252[n - 1] > 0)) return [];
   const H = opts && opts.crypto ? BAND_H.crypto : BAND_H.stock;
+  // HAR needs the full bars, one per close.
+  const bars = opts && opts.ohlc;
+  const har = !(opts && opts.crypto) && Array.isArray(bars) && bars.length === n && n > 260 ? harSeries(bars) : null;
+  const o2 = har ? Object.assign({}, opts, { har }) : opts;
   return H.map(([label, d], slot) => {
-    const b = bandFor(closes, vs, d, slot, opts);
-    const widened = !!(opts && opts.flags && opts.flags[n - 1] && WIDEN[slot] > 1);
-    const vr = !(opts && opts.crypto) && opts && opts.vix && VIX_BETA[slot] ? opts.vix[n - 1] : 0;
-    const vixAdj = vr > 0 ? Math.round((Math.pow(vr, VIX_BETA[slot]) - 1) * 100) : null;
+    const b = bandFor(closes, vs, d, slot, o2);
+    const useHar = !!(har && HAR[slot]);
+    const widened = !useHar && !!(opts && opts.flags && opts.flags[n - 1] && WIDEN[slot] > 1);
+    const vr = !(opts && opts.crypto) && opts && opts.vix && (useHar || VIX_BETA[slot]) ? opts.vix[n - 1] : 0;
+    // HAR's VIX loading on the range's width is half its variance coefficient.
+    const vixAdj = vr > 0 ? Math.round((Math.pow(vr, useHar ? HAR[slot].coef[4] / 2 : VIX_BETA[slot]) - 1) * 100) : null;
     const e = b && !(opts && opts.crypto) ? widenForEarnings(b, last, d, opts && opts.earn) : b;
     return e && { label, days: d, low: e.low, mid: last, high: e.high, chance: 80, widened, vixAdj, earnings: !!e.earnings };
   }).filter(Boolean);
@@ -928,7 +991,7 @@ function tradeLevels(candles, direction, atrMult = 1.5) {
   };
 }
 
-module.exports = {
+module.exports = { harSeries,
   sma, rsi, linearForecast, computeSignal, demoCloses, demoCandles, analyze, verdict, STRAT, RISK,
   ema, macd, bollinger, atr, vwap, supportResistance, fibonacci, volatility, trendStrength,
   techReport, overallRating, forecastBands, tradeLevels, historicalEdge, edgeSignal, headlineCall, calibratedChance, stopTargetOdds, rangeAt, earningsMoves, EARN_C,
