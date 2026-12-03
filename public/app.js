@@ -334,10 +334,12 @@
   // own, so the plan is shown as a reminder, not placed.
   let practicePlan = null, practicePending = null, planMsg = '';
   // ---- Your trade: a planned hold of 2 to 20 trading days ----
+  const HOLD_CHOICES = [2, 3, 5, 10, 15, 20];
   let holdSide = 'long', holdN = 5, holdData = null;
-  try { const v = JSON.parse(localStorage.getItem('cg_hold') || 'null'); if (v) { if (v.side === 'short') holdSide = 'short'; if (v.n >= 2 && v.n <= 20) holdN = v.n | 0; } } catch (e) {}
+  try { const v = JSON.parse(localStorage.getItem('cg_hold') || 'null'); if (v) { if (v.side === 'short') holdSide = 'short'; if (v.n >= 2 && v.n <= 20) holdN = HOLD_CHOICES.reduce((a, c) => Math.abs(c - v.n) < Math.abs(a - v.n) ? c : a, 5); } } catch (e) {}
   const saveHold = () => { try { localStorage.setItem('cg_hold', JSON.stringify({ side: holdSide, n: holdN })); } catch (e) {} };
   function fmtDayLong(iso) { try { return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); } catch (e) { return iso; } }
+  const tenths = (p) => `${Math.round(p / 10)} in 10`;
   function renderHold(d) {
     if (d !== undefined) holdData = d;
     const H = holdData && holdData.hold, card = $('holdCard');
@@ -345,8 +347,7 @@
     const side = H && H[holdSide];
     if (!H || !side || !H.dates || !H.ranges) { card.classList.add('hidden'); return; }
     card.classList.remove('hidden');
-    $('holdN').value = holdN;
-    $('holdNOut').textContent = `${holdN} trading days`;
+    $('holdN').querySelectorAll('.hold-chip').forEach(b => { const on = +b.dataset.n === holdN; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     card.querySelectorAll('.seg-btn').forEach(b => { const on = b.dataset.side === holdSide; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     const ccy = holdData.currency || '', f = (v) => (+v).toFixed(2), N = holdN, long = holdSide === 'long';
     const pc = (a, b) => { const x = (b / a - 1) * 100; return (x >= 0 ? '+' : '') + x.toFixed(1) + '%'; };
@@ -360,7 +361,9 @@
     const stat = (label, val, sub, cls) => `<div class="hold-stat ${cls || ''}"><div class="hold-stat-l">${label}</div><div class="hold-stat-v">${val}</div>${sub ? `<div class="hold-stat-s">${sub}</div>` : ''}</div>`;
     $('holdBody').innerHTML =
       `<div class="hold-exit"><span class="hold-exit-l">${long ? 'Sell by the close on' : 'Buy back by the close on'}</span><span class="hold-exit-d">${esc(fmtDayLong(exitDay))}</span><span class="hold-exit-s">${N} trading days after ${esc(fmtDayShort(H.asOf))}, skipping weekends and market holidays</span></div>`
-      + (rg && rg.low ? `<p class="hold-range">By then the price will likely be between <b>${f(rg.low)}</b> and <b>${f(rg.high)}</b> ${esc(ccy)} <span class="muted">(${pc(side.entry, rg.low)} to ${pc(side.entry, rg.high)}, 8 in 10 chance)</span>.</p>` : '')
+      + (rg && rg.low ? (rg.nLow
+          ? `<p class="hold-range">By then the price will most likely be between <b>${f(rg.nLow)}</b> and <b>${f(rg.nHigh)}</b> ${esc(ccy)} <span class="muted">(${tenths(rg.nPct)} chance)</span>. <span class="muted">Wider range: ${f(rg.low)} to ${f(rg.high)}, 8 in 10.</span></p>`
+          : `<p class="hold-range">By then the price will likely be between <b>${f(rg.low)}</b> and <b>${f(rg.high)}</b> ${esc(ccy)} <span class="muted">(${pc(side.entry, rg.low)} to ${pc(side.entry, rg.high)}, 8 in 10 chance)</span>.</p>`) : '')
       + (earnIn ? `<p class="hold-earn"><b>Earnings inside your hold:</b> ${esc(fmtDayShort(e.next))}. Stocks can jump on a release, so the range above is drawn wider for it.</p>` : '')
       + `<div class="hold-grid">`
       + stat(`Stop · ${f(side.stop)}`, `${stop1}%`, `chance it is hit first (${pc(side.entry, side.stop)})`, 'bad')
@@ -370,7 +373,7 @@
       + `</div>`
       + `<p class="hold-note">${med ? `When the first target was reached, it typically took about ${med} trading day${med === 1 ? '' : 's'}. ` : ''}The target is the same distance from your entry as the stop, so these odds come from how far ${esc(holdData.symbol || 'the stock')} moves, not which way: direction is about a coin flip. A gap can skip past a stop.</p>`;
   }
-  $('holdN').addEventListener('input', () => { holdN = Math.max(2, Math.min(20, +$('holdN').value | 0)); saveHold(); renderHold(); if (lastData) showChartCall(lastData); });
+  $('holdN').querySelectorAll('.hold-chip').forEach(b => b.addEventListener('click', () => { holdN = +b.dataset.n; saveHold(); renderHold(); if (lastData) showChartCall(lastData); }));
   $('holdSide').querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => { holdSide = b.dataset.side === 'short' ? 'short' : 'long'; saveHold(); renderHold(); }));
 
   function renderLevels(d) {
@@ -2250,6 +2253,7 @@
     if (!d) return null;
     const H = d.hold, f = (v) => (+v).toFixed(2);
     const r = H && H.ranges && H.ranges.find(x => x.days === holdN && x.low);
+    if (r && r.nLow) return { k: `Most likely by ${fmtDayLong(H.dates[holdN - 1])}`, v: `${f(r.nLow)} to ${f(r.nHigh)}`, m: `${tenths(r.nPct)} chance it closes here. 8 in 10: ${f(r.low)} to ${f(r.high)}` };
     if (r) return { k: `Likely by ${fmtDayLong(H.dates[holdN - 1])}`, v: `${f(r.low)} to ${f(r.high)}`, m: `8 in 10 chance it closes in this range, ${holdN} trading days out` };
     const b = (d.bands || []).find(x => x.days === 5 || x.days === 7);
     if (b) return { k: 'Likely in 1 week', v: `${f(b.low)} to ${f(b.high)}`, m: '8 in 10 chance it closes in this range' };

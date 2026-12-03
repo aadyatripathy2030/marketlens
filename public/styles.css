@@ -2772,3 +2772,12 @@ html.phone .best-num { font-size: 28px; }
 .hold-note { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 @media (max-width: 760px) { .hold-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hold-exit-d { font-size: 22px; } .hold-days { flex-basis: 100%; } }
 .ai-score-card.hidden, #thesisCard.hidden, .reason.hidden { display: none !important; }
+
+/* Hold length as chips (Dec 2 2026), replacing the slider. */
+.hold-days { flex-wrap: wrap; }
+.hold-days-l { font-size: 14px; color: var(--muted); }
+.hold-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.hold-chip { font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: var(--card-hi); border: 1px solid var(--border); border-radius: 9999px; padding: 7px 14px; min-height: 36px; cursor: pointer; transition: color .15s, background .15s, border-color .15s; }
+.hold-chip:hover { color: var(--text); border-color: var(--muted); }
+.hold-chip.active { color: var(--bg); background: var(--text); border-color: var(--text); }
+.hold-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -305,15 +305,21 @@
              2016-2026 (see holdOdds / HOLD_VOLK in indicators.js). -->
         <div class="card hidden" id="holdCard">
           <div class="section-h">Your swing trade <span class="conf-tag good" title="Tested on 2016 to 2026 prices: every chance shown was within 2 points of what happened, and the range held 78 to 80% of the time.">Tested · accurate</span></div>
-          <p class="hold-why">A swing trade is held for days, not minutes. Choose your side and how many trading days you plan to hold, from 2 to 20.</p>
+          <p class="hold-why">A swing trade is held for days, not minutes. Choose your side and how long you plan to hold.</p>
           <div class="hold-in">
             <div class="seg" id="holdSide" role="group" aria-label="Buy or sell short">
               <button type="button" class="seg-btn active" data-side="long" aria-pressed="true">I buy</button>
               <button type="button" class="seg-btn" data-side="short" aria-pressed="false">I sell short</button>
             </div>
-            <label class="hold-days" for="holdN"><span>Hold for</span>
-              <input type="range" id="holdN" min="2" max="20" step="1" value="5" aria-describedby="holdNOut">
-              <output id="holdNOut" for="holdN">5 trading days</output></label>
+            <div class="hold-days"><span class="hold-days-l">Hold for</span>
+              <div class="hold-chips" id="holdN" role="group" aria-label="How long you plan to hold">
+                <button type="button" class="hold-chip" data-n="2">2 days</button>
+                <button type="button" class="hold-chip" data-n="3">3 days</button>
+                <button type="button" class="hold-chip active" data-n="5">1 week</button>
+                <button type="button" class="hold-chip" data-n="10">2 weeks</button>
+                <button type="button" class="hold-chip" data-n="15">3 weeks</button>
+                <button type="button" class="hold-chip" data-n="20">4 weeks</button>
+              </div></div>
           </div>
           <div id="holdBody"></div>
         </div>

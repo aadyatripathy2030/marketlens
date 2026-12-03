@@ -1033,6 +1033,54 @@ function holdOdds(candles, levels, nTargets, volK) {
   };
 }
 
+// ---- A tighter landing window (Dec 2 2026) ----
+// An 80% range can be wide on a pricey or jumpy stock, which isn't much use
+// when planning a trade. So we also offer a narrower window (about $20, never
+// below even odds) with its own measured chance. The shape of the outcome comes
+// from this stock's own past daily moves, bootstrapped over the hold, then
+// stretched so its 10th to 90th percentile matches the tested 80% range: the
+// 80% range stays exactly as tested, and the narrow window inherits the real,
+// fat-tailed shape instead of a bell curve.
+const LAND_W = 20, LAND_MIN = 0.5;
+function landingSamples(candles, P) {
+  if (!Array.isArray(candles) || candles.length < 300) return null;
+  const n = candles.length, z = [];
+  for (let k = Math.max(61, n - 1000); k < n; k++) {
+    let s = 0, m = 0, c = 0; const r = [];
+    for (let j = k - 60; j < k; j++) { const a = candles[j].close, b = candles[j - 1].close; if (a > 0 && b > 0) r.push(Math.log(a / b)); }
+    if (r.length < 10) continue;
+    m = r.reduce((x, y) => x + y, 0) / r.length;
+    s = Math.sqrt(r.reduce((x, y) => x + (y - m) * (y - m), 0) / (r.length - 1));
+    c = candles[k].close / candles[k - 1].close;
+    if (s > 0 && c > 0) z.push(Math.log(c) / s);
+  }
+  if (z.length < 200) return null;
+  P = P || 3000;
+  let seed = (n * 2654435761 ^ 0x9e37) >>> 0 || 1;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const out = []; for (let d = 0; d <= HOLD_MAX; d++) out.push(new Float64Array(P));
+  for (let p = 0; p < P; p++) { let x = 0; for (let d = 1; d <= HOLD_MAX; d++) { x += z[(rnd() * z.length) | 0]; out[d][p] = x; } }
+  for (let d = 1; d <= HOLD_MAX; d++) out[d].sort();
+  return out;
+}
+function landingWindow(sorted, low, high, maxW) {
+  if (!sorted || !(low > 0) || !(high > low)) return null;
+  maxW = maxW || LAND_W;
+  if (high - low <= maxW) return { low, high, pct: 80 };
+  const P = sorted.length, q = (f) => sorted[Math.min(P - 1, Math.max(0, Math.round(f * (P - 1))))];
+  const q10 = q(0.1), q90 = q(0.9); if (!(q90 > q10)) return null;
+  const b = (Math.log(high) - Math.log(low)) / (q90 - q10), a = Math.log(low) - b * q10;
+  const px = Array.from(sorted, x => Math.exp(a + b * x));
+  // Densest window of width maxW.
+  let best = 0, bi = 0, j = 0;
+  for (let i = 0; i < P; i++) { while (j < P && px[j] - px[i] <= maxW) j++; if (j - i > best) { best = j - i; bi = i; } }
+  if (best / P >= LAND_MIN) { const mid = (px[bi] + px[bi + best - 1]) / 2; return { low: mid - maxW / 2, high: mid + maxW / 2, pct: Math.round(best / P * 100) }; }
+  // Otherwise the narrowest window that holds half the outcomes.
+  const k = Math.ceil(P * LAND_MIN); let w = Infinity, wi = 0;
+  for (let i = 0; i + k - 1 < P; i++) { const d = px[i + k - 1] - px[i]; if (d < w) { w = d; wi = i; } }
+  return { low: px[wi], high: px[wi + k - 1], pct: 50 };
+}
+
 // ---- Exit levels ----
 // Mechanical stop / target arithmetic from ATR and recent structure. These are
 // formula outputs, nothing more: they say where a level sits given a volatility
@@ -1080,7 +1128,7 @@ function tradeLevels(candles, direction, atrMult = 1.5) {
   };
 }
 
-module.exports = { harSeries, holdOdds, HOLD_MAX,
+module.exports = { harSeries, holdOdds, HOLD_MAX, landingSamples, landingWindow,
   sma, rsi, linearForecast, computeSignal, demoCloses, demoCandles, analyze, verdict, STRAT, RISK,
   ema, macd, bollinger, atr, vwap, supportResistance, fibonacci, volatility, trendStrength,
   techReport, overallRating, forecastBands, tradeLevels, historicalEdge, edgeSignal, headlineCall, calibratedChance, stopTargetOdds, rangeAt, earningsMoves, EARN_C,
