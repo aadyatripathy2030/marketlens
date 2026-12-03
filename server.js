@@ -762,10 +762,10 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
       for (let i = 0; i < 400 && dates.length < I.HOLD_MAX; i++) { d = MKT.addDays(d, 1); if (MKT.isTradingDay(d)) dates.push(d); }
       // "Choose how accurate it is": a range per level (5, 6, 7, 8, 9 and
       // 9.5 in 10). Tested 2016 to 2026, each held within about a point of
-      // what it says (see LAND_LEVELS). 8 in 10 and up are Pro, and are left
-      // out of the reply entirely for everyone else.
+      // what it says (see LAND_LEVELS). The tighter ranges (50 to 75%) are
+      // Pro, and are left out of the reply entirely for everyone else.
       const ranges = [], S = I.landingSamples(candles);
-      const shown = I.LAND_LEVELS.filter(L => pro || L < 80);
+      const shown = I.LAND_LEVELS.filter(L => pro || L >= 80);
       for (let N = 2; N <= I.HOLD_MAX; N++) {
         const r = I.rangeAt(closes, N, { flags, vix, earn, ohlc: candles });
         const all = r && S ? I.landingLevels(S[N], r.low, r.high) : null;
@@ -787,8 +787,7 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
     // The trend-line projection is gone: tested on 2016-2026 it missed by
     // more than assuming no change at every horizon. The range replaces it.
     forecast: [], horizon: a.horizon,
-    // The 8 in 10 ranges are Pro (Dec 2 2026).
-    tech, rating, bands: pro ? bands : [], bandsLocked: !pro && bands.length > 0, levels, edge,
+    tech, rating, bands, levels, edge,
     earnings: earn && earn.moves ? { next: earn.next, inDays: earn.inDays, typical: earn.moves.typical, range80: earn.moves.range80, past: earn.moves.past }
       : earn && earn.next ? { next: earn.next, inDays: earn.inDays } : null,
     odds: interval === '1day' && levels ? I.stopTargetOdds(candles, levels, 5) : null,
@@ -5489,7 +5488,7 @@ function pricingHtml(b) {
   const per = (o) => o && o.amount != null ? `${money(o.amount, o.currency)} ${o.intervalCount > 1 ? 'every ' + o.intervalCount + ' ' + o.interval + 's' : 'per ' + o.interval}` : null;
   const prices = ['weekly', 'monthly', 'yearly'].map(k => per(b && b[k])).filter(Boolean);
   return `<div class="plan-card"><div class="plan-price">Free</div><p>The chart, all 13 indicators, the indicator reading, stop-loss and take-profit levels with their odds, the measured base rate, practice trading and every lesson. ${AI_FREE_DAILY} written reports a day.</p></div>`
-    + `<div class="plan-card"><div class="plan-price">Pro</div><p>Unlimited written reports (up to ${PRO_AI_DAILY} a day), price ranges at 80% to 95%, the screener, side-by-side compare and extra take-profit levels.`
+    + `<div class="plan-card"><div class="plan-price">Pro</div><p>Unlimited written reports (up to ${PRO_AI_DAILY} a day), tighter price ranges (50% to 75% sure), the screener, side-by-side compare and extra take-profit levels.`
     + (prices.length ? ` ${esc(prices.join(', '))}.` : '')
     + (TRIAL_DAYS > 0 ? ` A first subscription starts with a ${TRIAL_DAYS}-day free trial.` : '')
     + ` Renews automatically until you cancel; cancel any time from this page.</p></div>`;

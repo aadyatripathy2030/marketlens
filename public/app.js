@@ -270,8 +270,7 @@
     return `<div class="earn-note"><p>${nextTxt}On its last 8 earnings releases this stock moved a typical <b>±${pc(e.typical)}</b> over two days; 8 in 10 releases should stay within <b>±${pc(e.range80)}</b>.${wide ? ' The ranges above that include the release are drawn wider for it.' : ''}</p>${past ? `<div class="earn-past" aria-label="Two-day moves on the last 8 releases">${past}</div>` : ''}<p class="compare-note">Tested on 5,150 releases by 124 large US stocks, 2016–2026: about 79% stayed inside that band. Ranges built from ordinary days held only about half the time over a release; widened this way, 77–79%. It says how big the move may be, not which way.</p></div>`;
   }
   function fmtDayShort(iso) { try { return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); } catch (e) { return iso; } }
-  function renderBands(bands, earn, locked) {
-    if (locked) { $('bands').innerHTML = `<p class="compare-note">The 80% ranges for the next day, week and month are part of <a href="/pricing" data-view="pricing">Pro</a>. Your swing trade above shows ranges from 50% to 75% for free.</p>`; return; }
+  function renderBands(bands, earn) {
     if (!bands || !bands.length) { $('bands').innerHTML = `<p class="compare-note">Ranges are worked out from daily prices. Switch the chart to 1 day to see them.</p>`; return; }
     const lo = Math.min(...bands.map(b => b.low)), hi = Math.max(...bands.map(b => b.high));
     const span = (hi - lo) || 1, pct = (v) => (v - lo) / span * 100;
@@ -355,11 +354,12 @@
     const ccy = holdData.currency || '', f = (v) => (+v).toFixed(2), N = holdN, long = holdSide === 'long';
     const pc = (a, b) => { const x = (b / a - 1) * 100; return (x >= 0 ? '+' : '') + x.toFixed(1) + '%'; };
     const exitDay = H.dates[N - 1], rg = H.ranges.find(r => r.days === N), acc = accFor(rg), lv = acc && rg.levels[acc];
-    { const el = $('holdAcc'), pos = (v) => (v - 50) / 45 * 100;
-      el.value = acc; $('holdAccOut').textContent = acc + '%';
-      el.style.setProperty('--fill', pos(acc) + '%'); el.style.setProperty('--lock', H.pro ? '100%' : pos(77.5) + '%');
+    // Slider steps 0..9 run from the widest range (95%) to the tightest (50%).
+    { const el = $('holdAcc'), step = (95 - acc) / 5, pos = (k) => k / 9 * 100;
+      el.value = step; $('holdAccOut').textContent = acc + '% chance';
+      el.style.setProperty('--fill', pos(step) + '%'); el.style.setProperty('--lock', H.pro ? '100%' : pos(3.5) + '%');
       el.classList.toggle('free', !H.pro); $('accProMark').hidden = !!H.pro;
-      $('holdAccNote').innerHTML = H.pro ? 'The surer you want to be, the wider the range.' : 'The surer you want to be, the wider the range. 80% and up is part of <a href="/pricing" data-view="pricing">Pro</a>.'; }
+      $('holdAccNote').innerHTML = H.pro ? 'The tighter the range, the lower the chance the price lands in it.' : 'The tighter the range, the lower the chance the price lands in it. Ranges tighter than 80% are part of <a href="/pricing" data-view="pricing">Pro</a>.'; }
     const t = side.targets, k = N - 1;
     const hit1 = side.hitBy[0][k], stop1 = side.stopBy[0][k], neither = Math.max(0, 100 - hit1 - stop1);
     const hit2 = side.hitBy[1] ? side.hitBy[1][k] : null;
@@ -380,12 +380,12 @@
       + `<p class="hold-note">${med ? `When the first target was reached, it typically took about ${med} trading day${med === 1 ? '' : 's'}. ` : ''}The target is the same distance from your entry as the stop, so these odds come from how far ${esc(holdData.symbol || 'the stock')} moves, not which way: direction is about a coin flip. A gap can skip past a stop.</p>`;
   }
   $('holdN').querySelectorAll('.hold-chip').forEach(b => b.addEventListener('click', () => { holdN = +b.dataset.n; saveHold(); renderHold(); if (lastData) showChartCall(lastData); }));
-  // Free readers can slide to 75%; 80% and up is Pro, so the handle stops
-  // there and the note points to Pro instead of jumping away mid-drag.
+  // Free readers can tighten down to 80%; tighter than that is Pro, so the
+  // handle stops there and the note points to Pro instead of jumping away.
   $('holdAcc').addEventListener('input', () => {
-    let L = Math.round(+$('holdAcc').value / 5) * 5;
+    let L = 95 - 5 * Math.max(0, Math.min(9, Math.round(+$('holdAcc').value)));
     const pro = holdData && holdData.hold && holdData.hold.pro;
-    if (!pro && L >= 80) { L = 75; $('holdAccNote').classList.add('flash'); setTimeout(() => $('holdAccNote').classList.remove('flash'), 900); }
+    if (!pro && L < 80) { L = 80; $('holdAccNote').classList.add('flash'); setTimeout(() => $('holdAccNote').classList.remove('flash'), 900); }
     holdAcc = L; saveHold(); renderHold(); if (lastData) showChartCall(lastData);
   });
   $('holdSide').querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => { holdSide = b.dataset.side === 'short' ? 'short' : 'long'; saveHold(); renderHold(); }));
@@ -2119,7 +2119,7 @@
       else $('risk').className = 'risk hidden';
       $('note').textContent = d.note || '';
       $('result').classList.remove('hidden');
-      resetView(); drawChart(); revealChart(); tiles(d); renderTech(d.tech); renderPatterns(d.patterns); renderBands(d.bands, d.earnings, d.bandsLocked); renderHold(d); renderLevels(d);
+      resetView(); drawChart(); revealChart(); tiles(d); renderTech(d.tech); renderPatterns(d.patterns); renderBands(d.bands, d.earnings); renderHold(d); renderLevels(d);
       { const v = $("verdict"); if (v) { v.classList.remove("cg-settle"); void v.offsetWidth; v.classList.add("cg-settle"); } }
       announce(`Analysis loaded for ${d.symbol || symbol}.`);
       setAnalysisPending();
@@ -3942,7 +3942,7 @@
   // What the daily allowance becomes once the launch period ends. The server
   // reports null while everything is open, so this cannot be read from limits.
   const AI_FALLBACK_N = 3;
-  const PRICING_LEAD_AFTER = 'Every chart comes with a stop, a target and the reason, in plain English. The chart is open to anyone; every indicator, the stop-loss and take-profit levels and the measured base rate are free with an account. Pro starts with a written report on every call, so you understand the reasoning behind it, not just the levels. It also adds price ranges at 80% to 95%, the screener and side-by-side compare, and more take-profit levels.';
+  const PRICING_LEAD_AFTER = 'Every chart comes with a stop, a target and the reason, in plain English. The chart is open to anyone; every indicator, the stop-loss and take-profit levels and the measured base rate are free with an account. Pro starts with a written report on every call, so you understand the reasoning behind it, not just the levels. It also adds tighter price ranges (50% to 75% sure), the screener and side-by-side compare, and more take-profit levels.';
   // The front page's two-plan summary: the allowance and the prices come
   // from the server, so the page never quotes a number Stripe disagrees with.
   function renderHomePlans() {
@@ -3985,8 +3985,8 @@
         ? `Watchlist and price alerts, no limit (capped from ${launchDateAfter()})`
         : `Watchlist up to ${limits.watchMax || 10}, ${limits.alertMax || 3} price alerts`, 1],
       ['Every lesson', 1],
-      ['Price ranges from 50% to 75% sure', 1],
-      ['Price ranges from 80% to 95% sure (Pro)', 0],
+      ['Price ranges from 80% to 95% sure', 1],
+      ['Tighter price ranges, 50% to 75% sure (Pro)', 0],
       // Open right now, but saying so without saying they change would be the
       // kind of small dishonesty people notice on the day it changes.
       ['Screener and side-by-side compare' + (launch.free ? ` (Pro from ${launchDateAfter()})` : ''), launch.free ? 1 : 0],
@@ -4040,7 +4040,7 @@
     $('pricingLead').innerHTML = launch.free
       ? `<strong>Everything is free for everyone through ${esc(launchDate())}.</strong> `
         + `Every feature listed below is open on a free account until then, with no subscription and no daily limits. `
-        + `From ${esc(launchDateAfter())}, unlimited written reports, price ranges at 80% to 95%, the screener, `
+        + `From ${esc(launchDateAfter())}, unlimited written reports, tighter price ranges, the screener, `
         + `side-by-side compare and extra take-profit levels become part of Pro. The chart, every indicator, the `
         + `stop-loss and take-profit levels and the measured base rate stay free after that date too.`
       : PRICING_LEAD_AFTER;

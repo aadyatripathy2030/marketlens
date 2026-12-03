@@ -2817,6 +2817,8 @@ html.adv-off .adv { display: none !important; }
 .acc-range:active::-webkit-slider-thumb { transform: scale(1.12); }
 .acc-range:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 9999px; }
 .acc-scale { position: relative; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
-.acc-pro-mark { position: absolute; left: 66.7%; transform: translateX(-50%); color: var(--text); font-weight: 600; }
+.acc-pro-mark { position: absolute; left: 44.4%; transform: translateX(-50%); color: var(--text); font-weight: 600; }
 .acc-pro-mark[hidden] { display: none; }
 .hold-acc-note.flash { color: var(--text); transition: color .2s; }
+.acc-out { white-space: nowrap; font-size: 20px; }
+@media (max-width: 480px) { .acc-out { font-size: 17px; } }
