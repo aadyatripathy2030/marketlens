@@ -662,12 +662,26 @@
   // and the projection are readings laid over it, and someone learning to
   // read a chart should see the bars before anything is drawn on them.
   const show = { fast: false, slow: false, proj: false, levels: false, volume: false };
+  const showAll = show;
 
   // Display mode. Simple keeps the chart and the exit levels and hides the rest;
   // it changes what is rendered, never what is computed.
   // ---- Display preferences ----
   // Replaces the old Simple/Advanced pair. Two presets could never match what
   // any particular reader wanted; these are the same switches, individually.
+  // Advanced switch (Dec 2 2026): off by default, remembered per browser.
+  let advOn = false;
+  try { advOn = localStorage.getItem('cg_adv') === '1'; } catch (e) {}
+  const applyAdv = () => {
+    document.documentElement.classList.toggle('adv-off', !advOn);
+    const t = $('advToggle'); if (t) { t.setAttribute('aria-checked', advOn ? 'true' : 'false'); t.classList.toggle('on', advOn); }
+  };
+  applyAdv();
+  if ($('advToggle')) $('advToggle').addEventListener('click', () => {
+    advOn = !advOn; try { localStorage.setItem('cg_adv', advOn ? '1' : '0'); } catch (e) {}
+    applyAdv();
+    if (typeof drawChart === 'function' && lastData) { try { drawChart(); } catch (e) {} }
+  });
   const PREFS_KEY = 'chartgauge_prefs';
   const PREF_DEFS = [
     { k: 'levels',       on: true,  sel: '#levelsCard',     name: 'Stop loss and take profit',
@@ -1201,6 +1215,8 @@
   }
 
   function drawChart() {
+    // Layers whose buttons live under Advanced are not drawn while it is off.
+    const show = advOn ? showAll : Object.assign({}, showAll, { fast: false, slow: false, volume: false });
     const d = lastData; if (!d || !view) return;
     const canvas = $('chart');
     const dpr = window.devicePixelRatio || 1;

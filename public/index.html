@@ -303,6 +303,16 @@
              where the price will likely be then, and the odds of the stop or
              each target being reached first. Odds and ranges both tested on
              2016-2026 (see holdOdds / HOLD_VOLK in indicators.js). -->
+        <!-- Advanced (Dec 2 2026): the default view keeps what a swing trade
+             is decided on (where the price will likely land, the stop and
+             target odds, the chart, the short summary). Indicators, patterns,
+             extra chart tools, fundamentals, news and the screenshot reader
+             sit behind one switch, remembered per browser. -->
+        <div class="adv-bar" id="advBar">
+          <button type="button" class="adv-switch" id="advToggle" role="switch" aria-checked="false" aria-labelledby="advLbl"><span class="adv-knob"></span></button>
+          <span class="adv-lbl" id="advLbl">Advanced</span>
+          <span class="adv-sub" id="advSub">Indicators, patterns, chart tools, fundamentals and news</span>
+        </div>
         <div class="card hidden" id="holdCard">
           <div class="section-h">Your swing trade <span class="conf-tag good" title="Tested on 2016 to 2026 prices: every chance shown was within 2 points of what happened, and each range held within about a point of the accuracy it says.">Tested · accurate</span></div>
           <p class="hold-why">A swing trade is held for days, not minutes. Choose your side and how long you plan to hold.</p>
@@ -363,14 +373,14 @@
           <div class="chart-top">
             <div class="overlays" id="overlays" aria-label="Toggle chart layers">
               <button type="button" class="ov active" data-k="type" id="ovType">Candles</button>
-              <button type="button" class="ov" data-k="fast"><i style="background:var(--sma20)"></i><span id="ovFast">SMA</span></button>
-              <button type="button" class="ov" data-k="slow"><i style="background:var(--sma50)"></i><span id="ovSlow">SMA</span></button>
+              <button type="button" class="ov adv" data-k="fast"><i style="background:var(--sma20)"></i><span id="ovFast">SMA</span></button>
+              <button type="button" class="ov adv" data-k="slow"><i style="background:var(--sma50)"></i><span id="ovSlow">SMA</span></button>
               <button type="button" class="ov" data-k="levels"><i style="background:var(--bad)"></i>Stop / target</button>
-              <button type="button" class="ov" data-k="volume">Volume</button>
-              <button type="button" class="ov" id="ovColors">Colors</button>
+              <button type="button" class="ov adv" data-k="volume">Volume</button>
+              <button type="button" class="ov adv" id="ovColors">Colors</button>
             </div>
             <div class="chart-time">
-              <div class="tf-group tf-interval">
+              <div class="tf-group tf-interval adv">
                 <span class="tf-label">Each candle</span>
                 <div class="range" id="interval" role="group" aria-label="Candle interval: how much time each candle covers">
                   <button class="range-btn" data-iv="1h">1h</button>
@@ -423,16 +433,16 @@
           </div>
         </div>
 
-        <div class="tiles" id="tiles"></div>
+        <div class="tiles adv" id="tiles"></div>
         <p class="risk hidden" id="risk"></p>
 
-        <div class="card" id="techCard">
+        <div class="card adv" id="techCard">
           <div class="section-h">Technical analysis <span class="sub">what each indicator reads right now</span></div>
           <div class="tech-grid" id="techGrid"></div>
           <p class="lv-links"><span>What these mean: <a href="/learn/technical" data-lesson="technical">Indicators and what the tests show</a> (RSI, moving averages, MACD, levels) · <a href="/learn/volume" data-lesson="volume">Volume and Liquidity</a></span></p>
         </div>
 
-        <div class="card" id="patCard">
+        <div class="card adv" id="patCard">
           <div class="section-h">Patterns on this chart <span class="sub">found by fixed rules on the latest daily bars, with what happened after each one in our own test</span></div>
           <div id="patList"></div>
           <p class="pat-foot">How we tested: every pattern was found by the same rules on 111 large US stocks (index and sector funds left out) and 5 cryptocurrencies, daily prices from 2006 to 2026, and compared with ordinary days. The rules were set on 2006–2015 and checked on 2016–2026. A pattern counts as leaning one way only if it did so clearly in both periods. On the stocks, none did. Crypto has only one test period, so no crypto pattern is counted as leaning. Past patterns do not guarantee what happens next. Educational only, not financial advice. <a href="/learn/candles" data-lesson="candles">Lesson: Candlestick Patterns</a></p>
@@ -452,7 +462,7 @@
           <p class="thesis-concl" id="conclusion"></p>
         </div>
 
-        <div class="card hidden" id="levelsCard">
+        <div class="card hidden adv" id="levelsCard">
           <div class="section-h">Stop loss &amp; take profit <span class="conf-tag good" title="The odds of reaching each target before the stop were within 3 points of what happened in testing.">Odds tested · accurate</span> <span class="sub" id="levelsSub"></span></div>
           <div id="levelsBody"></div>
           <p class="levels-note">These are arithmetic, not a personal recommendation: the stop is placed from ATR or the recent
@@ -488,12 +498,12 @@
         </div>
 
         <div id="fundSentinel" aria-hidden="true"></div>
-        <div class="card hidden" id="fundCard">
+        <div class="card hidden adv" id="fundCard">
           <div class="section-h">Fundamentals <span class="sub" id="fundProfile"></span></div>
           <div class="tech-grid" id="fundGrid"></div>
         </div>
 
-        <div class="card hidden" id="newsCard">
+        <div class="card hidden adv" id="newsCard">
           <div class="section-h">Latest news</div>
           <div class="news-list" id="newsList"></div>
         </div>
@@ -506,7 +516,7 @@
         </div>
         <p class="note" id="note"></p>
 
-        <div class="card ai-card upload-card">
+        <div class="card ai-card upload-card adv">
           <div class="ai-head">Read a chart screenshot</div>
           <p class="upload-sub">Upload a screenshot of a chart. Claude reads it off the picture alone, with no price data behind it: how far and how roughly the price has been moving, and how wide a range a swing trade could cover. It never says which way.</p>
           <label class="dropzone" id="dropzone">
