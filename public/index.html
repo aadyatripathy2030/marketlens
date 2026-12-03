@@ -304,7 +304,7 @@
              each target being reached first. Odds and ranges both tested on
              2016-2026 (see holdOdds / HOLD_VOLK in indicators.js). -->
         <div class="card hidden" id="holdCard">
-          <div class="section-h">Your swing trade <span class="conf-tag good" title="Tested on 2016 to 2026 prices: every chance shown was within 2 points of what happened, and the range held 78 to 80% of the time.">Tested · accurate</span></div>
+          <div class="section-h">Your swing trade <span class="conf-tag good" title="Tested on 2016 to 2026 prices: every chance shown was within 2 points of what happened, and each range held within about a point of the accuracy it says.">Tested · accurate</span></div>
           <p class="hold-why">A swing trade is held for days, not minutes. Choose your side and how long you plan to hold.</p>
           <div class="hold-in">
             <div class="seg" id="holdSide" role="group" aria-label="Buy or sell short">
@@ -320,6 +320,16 @@
                 <button type="button" class="hold-chip" data-n="15">3 weeks</button>
                 <button type="button" class="hold-chip" data-n="20">4 weeks</button>
               </div></div>
+            <div class="hold-days hold-acc"><span class="hold-days-l">Choose how accurate it is</span>
+              <div class="hold-chips" id="holdAcc" role="group" aria-label="Choose how accurate it is">
+                <button type="button" class="hold-chip" data-l="50">5 in 10</button>
+                <button type="button" class="hold-chip" data-l="60">6 in 10</button>
+                <button type="button" class="hold-chip active" data-l="70">7 in 10</button>
+                <button type="button" class="hold-chip" data-l="80">8 in 10</button>
+                <button type="button" class="hold-chip" data-l="90">9 in 10</button>
+                <button type="button" class="hold-chip" data-l="95">9.5 in 10</button>
+              </div>
+              <p class="hold-acc-note" id="holdAccNote">The surer you want to be, the wider the range.</p></div>
           </div>
           <div id="holdBody"></div>
         </div>

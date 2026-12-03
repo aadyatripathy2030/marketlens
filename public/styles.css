@@ -2781,3 +2781,10 @@ html.phone .best-num { font-size: 28px; }
 .hold-chip:hover { color: var(--text); border-color: var(--muted); }
 .hold-chip.active { color: var(--bg); background: var(--text); border-color: var(--text); }
 .hold-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* "Choose how accurate it is" (Dec 2 2026). */
+.hold-acc { flex-basis: 100%; }
+.hold-acc-note { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.hold-acc-note a { color: var(--text); }
+.hold-chip.locked { opacity: .75; }
+.hold-chip .pro-pill { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 9999px; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--bg); background: var(--accent); vertical-align: 1px; }

@@ -689,6 +689,7 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
   const sample = symbol === SAMPLE_SYMBOL && interval === '1day';
   if (!user && !sample) return json(res, 200, Object.assign({ locked: true }, head));
   const a = I.analyze(closes, strategy, direction);
+  const pro = hasPro(user);
   // Deep-analysis suite (only meaningful on daily-or-longer bars with enough history)
   const candles = data.prices.map(p => ({ open: p.open, high: p.high, low: p.low, close: p.close, volume: p.volume || 0 }));
   const tech = I.techReport(candles);
@@ -759,16 +760,20 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
       const lastDay = String(data.prices[data.prices.length - 1].date || '').slice(0, 10);
       const dates = []; let d = lastDay;
       for (let i = 0; i < 400 && dates.length < I.HOLD_MAX; i++) { d = MKT.addDays(d, 1); if (MKT.isTradingDay(d)) dates.push(d); }
+      // "Choose how accurate it is": a range per level (5, 6, 7, 8, 9 and
+      // 9.5 in 10). Tested 2016 to 2026, each held within about a point of
+      // what it says (see LAND_LEVELS). 8 in 10 and up are Pro, and are left
+      // out of the reply entirely for everyone else.
       const ranges = [], S = I.landingSamples(candles);
+      const shown = I.LAND_LEVELS.filter(L => pro || L < 80);
       for (let N = 2; N <= I.HOLD_MAX; N++) {
         const r = I.rangeAt(closes, N, { flags, vix, earn, ohlc: candles });
-        // A tighter window (about $20, never below even odds) with its own
-        // measured chance; tested 2016 to 2026: stated 59%, happened 61%.
-        const w = r && S ? I.landingWindow(S[N], r.low, r.high) : null;
-        ranges.push(r ? { days: N, low: r.low, high: r.high, earnings: !!r.earnings, ...(w && w.pct < 80 ? { nLow: w.low, nHigh: w.high, nPct: w.pct } : {}) } : { days: N });
+        const all = r && S ? I.landingLevels(S[N], r.low, r.high) : null;
+        const levels = {}; if (all) shown.forEach(L => { levels[L] = all[L]; });
+        ranges.push(all ? { days: N, earnings: !!r.earnings, levels } : { days: N });
       }
       const side = (dir) => { const L = I.tradeLevels(candles, dir); return L ? I.holdOdds(candles, L, 2) : null; };
-      hold = { asOf: lastDay, dates, ranges, long: side('long'), short: side('short') };
+      hold = { asOf: lastDay, dates, ranges, pro, levels: I.LAND_LEVELS, long: side('long'), short: side('short') };
     } catch (e) { logError(e); }
   }
   json(res, 200, Object.assign(head, {
@@ -782,7 +787,8 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
     // The trend-line projection is gone: tested on 2016-2026 it missed by
     // more than assuming no change at every horizon. The range replaces it.
     forecast: [], horizon: a.horizon,
-    tech, rating, bands, levels, edge,
+    // The 8 in 10 ranges are Pro (Dec 2 2026).
+    tech, rating, bands: pro ? bands : [], bandsLocked: !pro && bands.length > 0, levels, edge,
     earnings: earn && earn.moves ? { next: earn.next, inDays: earn.inDays, typical: earn.moves.typical, range80: earn.moves.range80, past: earn.moves.past }
       : earn && earn.next ? { next: earn.next, inDays: earn.inDays } : null,
     odds: interval === '1day' && levels ? I.stopTargetOdds(candles, levels, 5) : null,
@@ -1228,9 +1234,21 @@ const joinAnd = (a) => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') 
 // more than usual. Never which way (Dec 2 2026): up/down calls tested at
 // about a coin flip, so the site no longer makes them.
 const usd = (v) => '$' + (v >= 100 ? v.toFixed(0) : v.toFixed(2));
-function landingSentence(p) {
+const inTen = (L) => `${L === 95 ? '9.5' : L / 10} in 10`;
+function landFromHold(h) {
+  const r = h && Array.isArray(h.ranges) ? h.ranges.find(x => x && x.days === 5 && x.levels) : null;
+  if (!r) return null;
+  const L = [95, 90, 80, 70, 60, 50].find(k => r.levels[k] && num(r.levels[k].low) != null && num(r.levels[k].high) != null);
+  return L ? { pct: L, low: num(r.levels[L].low), high: num(r.levels[L].high) } : null;
+}
+function weekRange(p) {
+  if (p.land) return p.land;
   const w = (p.bands || []).find(x => x.days === 5 || x.days === 7);
-  return w ? `${p.symbol} will likely be between ${usd(w.low)} and ${usd(w.high)} a week from now, an 8 in 10 chance.` : null;
+  return w ? { pct: 80, low: w.low, high: w.high } : null;
+}
+function landingSentence(p) {
+  const w = weekRange(p);
+  return w ? `${p.symbol} will likely be between ${usd(w.low)} and ${usd(w.high)} a week from now, ${w.pct === 80 ? 'an' : 'a'} ${inTen(w.pct)} chance.` : null;
 }
 function ruleBasedReport(p) {
   const d = p.drivers, r = p.rating || {};
@@ -1285,6 +1303,7 @@ function cleanReportInput(b) {
     },
     call: c && ['Buy', 'Sell', 'Hold'].includes(c.action) ? { action: c.action, why: word(c.why, 300) || '' } : null,
     edge: e && num(e.n) != null ? { horizon: num(e.horizon), winRate: num(e.winRate), n: num(e.n), baseWinRate: num(e.baseWinRate) } : null,
+    land: landFromHold(b.hold),
     bands: Array.isArray(b.bands) ? b.bands.slice(0, 6).map(x => x && { days: num(x.days), low: num(x.low), high: num(x.high), earnings: !!x.earnings }).filter(x => x && x.days && x.low != null && x.high != null) : [],
   };
 }
@@ -1297,10 +1316,11 @@ const proCapNote = () => `That is today's ${PRO_AI_DAILY} written reports, the d
 
 function reportPrompt(p) {
   const r = p.rating || {}, d = p.drivers;
-  const system = 'You write the one-glance summary on a stock page for swing traders. Respond with ONLY a JSON object: {"summary": string}. The summary is AT MOST two short sentences, about 30 words in total. Sentence one: where the price will likely be a week from now, using the given 80% range in dollars, as an 8 in 10 chance. Sentence two: the one thing most likely to make it move more or less than usual (earnings, a scheduled event, unusual volatility), or that nothing scheduled stands out. Never say or hint which way the price will go: no up, down, rise, fall, bullish, bearish, buy, sell, lean, momentum or trend. No advice, no promises. Plain words, US spelling, no em dashes.';
+  const system = 'You write the one-glance summary on a stock page for swing traders. Respond with ONLY a JSON object: {"summary": string}. The summary is AT MOST two short sentences, about 30 words in total. Sentence one: where the price will likely be a week from now, using the given range in dollars and its given chance written as N in 10. Sentence two: the one thing most likely to make it move more or less than usual (earnings, a scheduled event, unusual volatility), or that nothing scheduled stands out. Never say or hint which way the price will go: no up, down, rise, fall, bullish, bearish, buy, sell, lean, momentum or trend. No advice, no promises. Plain words, US spelling, no em dashes.';
   const rg = (p.bands || []).map(x => `${x.days} trading day${x.days === 1 ? '' : 's'}: $${x.low.toFixed(2)} to $${x.high.toFixed(2)}${x.earnings ? ' (widened for earnings)' : ''}`).join('; ');
   const user = `STOCK: ${p.symbol}\n` + (p.latest != null ? `PRICE NOW: $${p.latest.toFixed(2)}\n` : '')
-    + (rg ? `80% PRICE RANGES: ${rg}\n` : 'NO TESTED RANGE ON THIS CHART. Say to open the daily chart, in one sentence.\n')
+    + (weekRange(p) ? `RANGE 5 TRADING DAYS OUT: $${weekRange(p).low.toFixed(2)} to $${weekRange(p).high.toFixed(2)}, ${inTen(weekRange(p).pct)} chance\n` : '')
+    + (rg ? `80% PRICE RANGES: ${rg}\n` : weekRange(p) ? '' : 'NO TESTED RANGE ON THIS CHART. Say to open the daily chart, in one sentence.\n')
     + (p.tech && p.tech.volatility ? `ANNUAL VOLATILITY: ${p.tech.volatility.annual.toFixed(0)}%\n` : '')
     + (d ? (d.earningsIn != null ? `EARNINGS DUE IN ${d.earningsIn} DAYS\n` : '') + (d.opex ? `THIS WEEK: ${d.opex}${d.pin ? ', biggest nearby strike $' + d.pin : ''}\n` : '') + (d.macro ? `DUE WITHIN DAYS: ${d.macro}\n` : '')
          + (d.exDivIn != null ? `EX-DIVIDEND IN ${d.exDivIn} DAYS\n` : '') + (d.gamma === 'short' ? 'OPTIONS POSITIONING MAY AMPLIFY MOVES\n' : '') : '')

@@ -1081,6 +1081,31 @@ function landingWindow(sorted, low, high, maxW) {
   return { low: px[wi], high: px[wi + k - 1], pct: 50 };
 }
 
+// "Choose how accurate it is" (Dec 2 2026): one range per level, each the
+// narrowest window holding that share of the outcomes. 80 is the tested 80%
+// range itself; the rest come from the same stretched outcome shape.
+const LAND_LEVELS = [50, 60, 70, 80, 90, 95], LAND_TAIL = { 90: 1.04, 95: 1.05 };
+function landingLevels(sorted, low, high) {
+  if (!sorted || !(low > 0) || !(high > low)) return null;
+  const P = sorted.length, q = (f) => sorted[Math.min(P - 1, Math.max(0, Math.round(f * (P - 1))))];
+  const q10 = q(0.1), q90 = q(0.9); if (!(q90 > q10)) return null;
+  const b = (Math.log(high) - Math.log(low)) / (q90 - q10), a = Math.log(low) - b * q10;
+  const px = Array.from(sorted, x => Math.exp(a + b * x));
+  const out = {};
+  for (const L of LAND_LEVELS) {
+    if (L === 80) { out[L] = { low, high }; continue; }
+    const k = Math.ceil(P * L / 100); let w = Infinity, wi = 0;
+    for (let i = 0; i + k - 1 < P; i++) { const d = px[i + k - 1] - px[i]; if (d < w) { w = d; wi = i; } }
+    let lo = px[wi], hi = px[wi + k - 1];
+    // Real extreme days are bigger than the stretched shape implies, so the
+    // two widest levels get a little more room. Fit on 2006-2015 only.
+    const t = LAND_TAIL[L];
+    if (t) { const m = Math.sqrt(lo * hi), r = Math.pow(hi / lo, t / 2); lo = m / r; hi = m * r; }
+    out[L] = { low: lo, high: hi };
+  }
+  return out;
+}
+
 // ---- Exit levels ----
 // Mechanical stop / target arithmetic from ATR and recent structure. These are
 // formula outputs, nothing more: they say where a level sits given a volatility
@@ -1128,7 +1153,7 @@ function tradeLevels(candles, direction, atrMult = 1.5) {
   };
 }
 
-module.exports = { harSeries, holdOdds, HOLD_MAX, landingSamples, landingWindow,
+module.exports = { harSeries, holdOdds, HOLD_MAX, landingSamples, landingWindow, landingLevels, LAND_LEVELS,
   sma, rsi, linearForecast, computeSignal, demoCloses, demoCandles, analyze, verdict, STRAT, RISK,
   ema, macd, bollinger, atr, vwap, supportResistance, fibonacci, volatility, trendStrength,
   techReport, overallRating, forecastBands, tradeLevels, historicalEdge, edgeSignal, headlineCall, calibratedChance, stopTargetOdds, rangeAt, earningsMoves, EARN_C,
