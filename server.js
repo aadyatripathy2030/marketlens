@@ -4042,7 +4042,13 @@ function startRankedLoop() {
   // try/finally without a catch re-throws, so a bare call here is an unhandled
   // rejection — which terminates the process on modern Node.
   const safeRefresh = () => { try { const p = refreshRanked(); if (p && p.catch) p.catch(logError); } catch (e) { logError(e); } };
-  safeRefresh();
+  // The first pass waits 20 minutes after a start (Dec 3 2026). Each pass
+  // spends 20 of the day's 800 data credits, and a day of deploys (or a free
+  // plan waking from sleep) restarted the server often enough to burn
+  // hundreds of them on identical answers. A restart within 20 minutes of
+  // another now skips it.
+  const first = setTimeout(safeRefresh, Number(process.env.RANKED_FIRST_DELAY_MS || 20 * 60e3));
+  if (first.unref) first.unref();
   const t = setInterval(safeRefresh, RANKED_REFRESH_MS);
   if (t.unref) t.unref();
 }
