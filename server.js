@@ -1044,10 +1044,16 @@ function nextEarningsDate(symbol) {
 }
 // Both, for a chart: what this stock's releases have done, and how many
 // trading days until the next one. Never holds a chart up for long.
+// Funds have no earnings; asking SEC and Finnhub about them only cost time.
+const FUNDS = new Set(['SPY', 'QQQ', 'IWM', 'DIA', 'VOO', 'VTI', 'IVV', 'VEA', 'VWO', 'EFA', 'EEM', 'AGG', 'BND', 'TLT', 'IEF', 'SHY', 'LQD', 'HYG',
+  'GLD', 'SLV', 'USO', 'XLK', 'XLF', 'XLE', 'XLV', 'XLY', 'XLP', 'XLI', 'XLU', 'XLB', 'XLRE', 'XLC', 'SMH', 'SOXX', 'ARKK', 'VNQ', 'SCHD', 'VUG', 'VTV', 'RSP']);
 async function earningsFor(symbol, prices) {
-  if (symbol.includes('/')) return null;
+  if (symbol.includes('/') || FUNDS.has(symbol)) return null;
+  // Speed (Dec 3 2026): a chart waits at most 0.4s for these. A lookup that
+  // takes longer keeps going in the background and is cached (a day for SEC,
+  // 12 hours for the calendar), so the next view of this stock has it.
   const within = (p, ms) => Promise.race([p.catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
-  const [dates, next] = await Promise.all([within(secEarningsDates(symbol), 2500), within(nextEarningsDate(symbol), 2500)]);
+  const [dates, next] = await Promise.all([within(secEarningsDates(symbol), 400), within(nextEarningsDate(symbol), 400)]);
   const moves = dates && dates.length ? I.earningsMoves(prices, dates) : null;
   const lastDay = String((prices[prices.length - 1] || {}).date || '').slice(0, 10);
   const inDays = next && lastDay && next >= lastDay ? MKT.tradingDaysBetween(lastDay, next) : null;
@@ -5409,12 +5415,24 @@ function notFound(req, res) {
   res.end(body);
 }
 
+// Speed (Dec 3 2026): the page links its own scripts and stylesheet with a
+// version taken from each file's size and save time (/app.js?v=...). A
+// versioned request is cached by the browser for a year, so a repeat visit
+// loads them from disk with no round trip; a deploy changes the version and
+// so the URL, so nobody is pinned to old code.
+const ASSET_RE = /(<(?:script|link)[^>]+(?:src|href)=")(\/(?:app|glass|theme|lessons|tickers|payout)\.js|\/styles\.css)(")/g;
+function assetVersion(rel) {
+  try { const st = fs.statSync(path.join(PUBLIC, rel)); return st.size.toString(36) + Math.round(st.mtimeMs).toString(36); } catch (e) { return ''; }
+}
+function withVersions(html) {
+  return html.replace(ASSET_RE, (m, a, rel, b) => { const v = assetVersion(rel); return v ? `${a}${rel}?v=${v}${b}` : m; });
+}
 function serveDocument(req, res, urlPath) {
   const origin = siteOrigin(req);
   const seo = seoFor(urlPath, req);
   fs.readFile(path.join(PUBLIC, 'index.html'), 'utf8', (err, html) => {
     if (err) return notFound(req, res);
-    let out = html
+    let out = withVersions(html)
       .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${esc(seo.title)}</title>`)
       .replace(/<meta name="description" content="[^"]*"\s*\/>/, () => `<meta name="description" content="${esc(seo.desc)}" />`)
       .replace('<!--SEO-->', () => seoHead(seo, origin))
@@ -5543,7 +5561,7 @@ function serveStatic(req, res) {
     res.writeHead(200, {
       'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
       'ETag': tag,
-      'Cache-Control': 'public, max-age=60, must-revalidate',
+      'Cache-Control': /[?&]v=[a-z0-9]+/.test(req.url) ? 'public, max-age=31536000, immutable' : 'public, max-age=60, must-revalidate',
       ...(min ? { 'Content-Length': min.body.length } : {}),
     });
     if (min) return res.end(req.method === 'HEAD' ? undefined : min.body);
@@ -5836,6 +5854,13 @@ db.init().then(async (storeMode) => {
     startStreakMail();
     startAccuracyLoop();
     if (process.env.VIX_OFF !== '1') loadVix();
+    // Warm what the first visitors need, so a fresh start (Render's free
+    // plan sleeps when idle) does not make them wait: the SEC company list,
+    // and the front page's sample chart.
+    setTimeout(() => {
+      try { secCiks().catch(() => {}); } catch (e) {}
+      if (STOCK_API_KEY) fetchLive(SAMPLE_SYMBOL, '1day').catch(() => {});
+    }, 50).unref();
     // Affiliate commissions are reconciled against Stripe a minute after boot
     // and then daily, so a missed webhook never leaves an affiliate short.
     // Connect is probed at boot and hourly until it answers, so enabling it
