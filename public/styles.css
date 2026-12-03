@@ -2799,3 +2799,24 @@ html.adv-off .adv { display: none !important; }
 .adv-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .adv-lbl { font-size: 14px; font-weight: 600; color: var(--text); }
 .adv-sub { font-size: 13px; color: var(--muted); }
+
+/* Accuracy slider (Dec 2 2026). The track fills to the handle; for free
+   readers the 80%+ part is hatched to show it is Pro. */
+.hold-acc { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; }
+.acc-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.acc-out { font-size: 22px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.acc-range { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; cursor: pointer; margin: 0; --fill: 44%; --lock: 100%; }
+.acc-range::-webkit-slider-runnable-track { height: 8px; border-radius: 9999px;
+  background: linear-gradient(90deg, var(--text) 0 var(--fill), var(--card-hi) var(--fill) var(--lock), transparent var(--lock)),
+              repeating-linear-gradient(135deg, var(--border) 0 4px, var(--card-hi) 4px 8px); border: 1px solid var(--border); }
+.acc-range::-moz-range-track { height: 8px; border-radius: 9999px;
+  background: linear-gradient(90deg, var(--text) 0 var(--fill), var(--card-hi) var(--fill) var(--lock), transparent var(--lock)),
+              repeating-linear-gradient(135deg, var(--border) 0 4px, var(--card-hi) 4px 8px); border: 1px solid var(--border); }
+.acc-range::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: var(--bg); border: 3px solid var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.35); transition: transform .12s; }
+.acc-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--bg); border: 3px solid var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.acc-range:active::-webkit-slider-thumb { transform: scale(1.12); }
+.acc-range:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 9999px; }
+.acc-scale { position: relative; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.acc-pro-mark { position: absolute; left: 66.7%; transform: translateX(-50%); color: var(--text); font-weight: 600; }
+.acc-pro-mark[hidden] { display: none; }
+.hold-acc-note.flash { color: var(--text); transition: color .2s; }

@@ -1084,7 +1084,7 @@ function landingWindow(sorted, low, high, maxW) {
 // "Choose how accurate it is" (Dec 2 2026): one range per level, each the
 // narrowest window holding that share of the outcomes. 80 is the tested 80%
 // range itself; the rest come from the same stretched outcome shape.
-const LAND_LEVELS = [50, 60, 70, 80, 90, 95], LAND_TAIL = { 90: 1.04, 95: 1.05 };
+const LAND_LEVELS = [50, 55, 60, 65, 70, 75, 80, 85, 90, 95], LAND_TAIL = { 85: 1.02, 90: 1.04, 95: 1.05 };
 function landingLevels(sorted, low, high) {
   if (!sorted || !(low > 0) || !(high > low)) return null;
   const P = sorted.length, q = (f) => sorted[Math.min(P - 1, Math.max(0, Math.round(f * (P - 1))))];

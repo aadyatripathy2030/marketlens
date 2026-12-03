@@ -1234,11 +1234,11 @@ const joinAnd = (a) => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') 
 // more than usual. Never which way (Dec 2 2026): up/down calls tested at
 // about a coin flip, so the site no longer makes them.
 const usd = (v) => '$' + (v >= 100 ? v.toFixed(0) : v.toFixed(2));
-const inTen = (L) => `${L === 95 ? '9.5' : L / 10} in 10`;
+const anPct = (L) => `${L === 80 || L === 85 ? 'an' : 'a'} ${L}%`;
 function landFromHold(h) {
   const r = h && Array.isArray(h.ranges) ? h.ranges.find(x => x && x.days === 5 && x.levels) : null;
   if (!r) return null;
-  const L = [95, 90, 80, 70, 60, 50].find(k => r.levels[k] && num(r.levels[k].low) != null && num(r.levels[k].high) != null);
+  const L = [80, 70, 75, 65, 60, 55, 50].find(k => r.levels[k] && num(r.levels[k].low) != null && num(r.levels[k].high) != null);
   return L ? { pct: L, low: num(r.levels[L].low), high: num(r.levels[L].high) } : null;
 }
 function weekRange(p) {
@@ -1248,7 +1248,7 @@ function weekRange(p) {
 }
 function landingSentence(p) {
   const w = weekRange(p);
-  return w ? `${p.symbol} will likely be between ${usd(w.low)} and ${usd(w.high)} a week from now, ${w.pct === 80 ? 'an' : 'a'} ${inTen(w.pct)} chance.` : null;
+  return w ? `${p.symbol} will likely be between ${usd(w.low)} and ${usd(w.high)} a week from now, ${anPct(w.pct)} chance.` : null;
 }
 function ruleBasedReport(p) {
   const d = p.drivers, r = p.rating || {};
@@ -1311,15 +1311,14 @@ function cleanReportInput(b) {
 // report and each image read spends real money on the model, so a day has
 // a generous ceiling that no honest use reaches.
 const PRO_AI_DAILY = Number(process.env.PRO_AI_DAILY || 150);
-const PRO_IMAGE_DAILY = Number(process.env.PRO_IMAGE_DAILY || 40);
 const proCapNote = () => `That is today's ${PRO_AI_DAILY} written reports, the daily ceiling on Pro. This one is the rule-based read. The count resets tomorrow.`;
 
 function reportPrompt(p) {
   const r = p.rating || {}, d = p.drivers;
-  const system = 'You write the one-glance summary on a stock page for swing traders. Respond with ONLY a JSON object: {"summary": string}. The summary is AT MOST two short sentences, about 30 words in total. Sentence one: where the price will likely be a week from now, using the given range in dollars and its given chance written as N in 10. Sentence two: the one thing most likely to make it move more or less than usual (earnings, a scheduled event, unusual volatility), or that nothing scheduled stands out. Never say or hint which way the price will go: no up, down, rise, fall, bullish, bearish, buy, sell, lean, momentum or trend. No advice, no promises. Plain words, US spelling, no em dashes.';
+  const system = 'You write the one-glance summary on a stock page for swing traders. Respond with ONLY a JSON object: {"summary": string}. The summary is AT MOST two short sentences, about 30 words in total. Sentence one: where the price will likely be a week from now, using the given range in dollars and its given chance as a percentage. Sentence two: the one thing most likely to make it move more or less than usual (earnings, a scheduled event, unusual volatility), or that nothing scheduled stands out. Never say or hint which way the price will go: no up, down, rise, fall, bullish, bearish, buy, sell, lean, momentum or trend. No advice, no promises. Plain words, US spelling, no em dashes.';
   const rg = (p.bands || []).map(x => `${x.days} trading day${x.days === 1 ? '' : 's'}: $${x.low.toFixed(2)} to $${x.high.toFixed(2)}${x.earnings ? ' (widened for earnings)' : ''}`).join('; ');
   const user = `STOCK: ${p.symbol}\n` + (p.latest != null ? `PRICE NOW: $${p.latest.toFixed(2)}\n` : '')
-    + (weekRange(p) ? `RANGE 5 TRADING DAYS OUT: $${weekRange(p).low.toFixed(2)} to $${weekRange(p).high.toFixed(2)}, ${inTen(weekRange(p).pct)} chance\n` : '')
+    + (weekRange(p) ? `RANGE 5 TRADING DAYS OUT: $${weekRange(p).low.toFixed(2)} to $${weekRange(p).high.toFixed(2)}, ${weekRange(p).pct}% chance\n` : '')
     + (rg ? `80% PRICE RANGES: ${rg}\n` : weekRange(p) ? '' : 'NO TESTED RANGE ON THIS CHART. Say to open the daily chart, in one sentence.\n')
     + (p.tech && p.tech.volatility ? `ANNUAL VOLATILITY: ${p.tech.volatility.annual.toFixed(0)}%\n` : '')
     + (d ? (d.earningsIn != null ? `EARNINGS DUE IN ${d.earningsIn} DAYS\n` : '') + (d.opex ? `THIS WEEK: ${d.opex}${d.pin ? ', biggest nearby strike $' + d.pin : ''}\n` : '') + (d.macro ? `DUE WITHIN DAYS: ${d.macro}\n` : '')
@@ -1511,63 +1510,6 @@ async function handleAnalyze(req, res) {
     } catch (e) { await slot.refund(); return json(res, 200, { ...ruleBasedReport(p), source: 'rule', note: aiFallbackNote(e, 'analyze') }); }
   }
   return json(res, 200, { ...ruleBasedReport(p), source: 'rule', note: 'Set ANTHROPIC_API_KEY for an AI-written report.' });
-}
-
-// ---- Uploaded-chart analysis (Claude vision) ----
-async function callClaudeVision(base64, mediaType) {
-  // No direction (Dec 2 2026): the read says how far and how roughly the
-  // price has been moving, never which way it will go.
-  const system = 'You are a cautious assistant reading a stock chart image for a swing trader. Write in plain sentences, US spelling, and do not use em dashes. Describe only how the price has been moving: the price range visible on the chart (its high and low), how large the typical swings look, notable price levels it has stopped at, and any sudden jumps or gaps. Then, in one sentence, say how wide a range a move over the next week or two could reasonably cover, judging only from the size of the swings visible, and that this is a rough read from a picture. Never say or hint which way the price will go: do not use up, down, bullish, bearish, buy, sell, lean, uptrend, downtrend, momentum or breakout as a forecast. End with one short sentence saying this is a mechanical read of one image, not financial advice, and that the trade and its risk belong to the reader. Keep it under 150 words.';
-  const user = 'Read this chart: how far and how roughly has the price been moving, and how wide a range could a swing trade over the next week or two cover?';
-  const body = JSON.stringify({
-    model: AI_MODEL, max_tokens: 500, system,
-    messages: [{ role: 'user', content: [
-      { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64 } },
-      { type: 'text', text: user },
-    ] }],
-  });
-  const { json: j } = await httpsJson({ method: 'POST', hostname: 'api.anthropic.com', path: '/v1/messages',
-    headers: { 'Content-Type': 'application/json', 'x-api-key': ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Length': Buffer.byteLength(body) } }, body);
-  const text = j && j.content && j.content[0] && j.content[0].text;
-  if (!text) throw new Error(j && j.error ? (j.error.message || 'AI error') : 'No AI response');
-  return text.trim();
-}
-function sniffImage(b) {
-  if (b.length < 12) return null;
-  if (b[0] === 0x89 && b.toString('latin1', 1, 4) === 'PNG') return 'image/png';
-  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
-  if (b.toString('latin1', 0, 4) === 'GIF8') return 'image/gif';
-  if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
-  return null;
-}
-async function handleAnalyzeImage(req, res) {
-  const { pro, key } = await plan(req);
-  if (!pro) return json(res, 402, PRO_ONLY('Reading a chart image'));
-  const p = await readBody(req, 8e6); // allow up to ~8MB base64 payloads
-  const allowed = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
-  if (!p || !p.image || !allowed.includes(p.mediaType)) {
-    return json(res, 400, { error: 'Upload a PNG, JPEG, GIF, or WebP image.' });
-  }
-  // Base64 payload guard: ~5MB decoded is Anthropic's per-image ceiling.
-  if (p.image.length > 7e6) return json(res, 413, { error: 'Image too large. Please use one under 5 MB.' });
-  if (!ANTHROPIC_API_KEY) {
-    return json(res, 200, { source: 'none',
-      summary: 'Image analysis needs Claude vision. Set ANTHROPIC_API_KEY on the server to analyze uploaded charts. (Stock analysis above works without a key.)' });
-  }
-  if (typeof p.image !== 'string' || !/^[A-Za-z0-9+/=\s]+$/.test(p.image)) {
-    return json(res, 400, { error: 'Upload a PNG, JPEG, GIF, or WebP image.' });
-  }
-  // The declared type is the client's word; the first bytes are the file's.
-  const buf = Buffer.from(p.image, 'base64');
-  if (buf.length > 5 * 1024 * 1024) return json(res, 413, { error: 'Image too large. Please use one under 5 MB.' });
-  if (sniffImage(buf) !== p.mediaType) return json(res, 400, { error: 'Upload a PNG, JPEG, GIF, or WebP image.' });
-  const slot = await aiSlot(res, key, 'image', PRO_IMAGE_DAILY);
-  if (!slot) return json(res, 429, { error: `That is today's ${PRO_IMAGE_DAILY} chart images, the daily ceiling. The count resets tomorrow.` });
-  try {
-    const summary = await callClaudeVision(p.image, p.mediaType);
-    return json(res, 200, { summary, source: 'ai' });
-  }
-  catch (e) { logError(e); await slot.refund(); return json(res, 200, { source: 'error', summary: 'Could not analyze the image. Try again in a minute.' }); }
 }
 
 // ---- Streak ----
@@ -5411,7 +5353,7 @@ function llmsTxt(origin) {
   const L = (p, t, d) => `- [${t}](${origin}${p})${d ? ': ' + d : ''}`;
   return [
     `# ${SITE_NAME}`, '',
-    `> A trading-plan tool for people learning to trade US stocks and crypto pairs. Every chart comes with a stop, a target and the reason, in plain English. Enter a stock and get which way the indicators lean (with how often similar setups rose before), the stop-loss and take-profit levels with the odds of reaching each, a price range that has held 8 times in 10, a candlestick chart and 13 technical indicators. Claude (Anthropic's AI) writes the analysis of each reading, and on Pro it reads a screenshot of any chart you upload. Free account; Pro is $14.99 a month. Includes paper trading and 19 free lessons. Trading can lose money, including everything you put in. Everything on the site is for educational purposes only, nothing on it is financial advice, and it does not promise or quote returns.`, '',
+    `> A trading-plan tool for people learning to trade US stocks and crypto pairs. Every chart comes with a stop, a target and the reason, in plain English. Enter a stock and get which way the indicators lean (with how often similar setups rose before), the stop-loss and take-profit levels with the odds of reaching each, a price range that has held 8 times in 10, a candlestick chart and 13 technical indicators. Claude (Anthropic's AI) writes a short summary of each reading. Free account; Pro is $14.99 a month. Includes paper trading and 19 free lessons. Trading can lose money, including everything you put in. Everything on the site is for educational purposes only, nothing on it is financial advice, and it does not promise or quote returns.`, '',
     '## Main pages',
     L('/', 'Home', 'what the tool does and a live example reading'),
     L('/analyze', 'Analyze', 'the call, chart, indicators and levels for any stock'),
@@ -5547,7 +5489,7 @@ function pricingHtml(b) {
   const per = (o) => o && o.amount != null ? `${money(o.amount, o.currency)} ${o.intervalCount > 1 ? 'every ' + o.intervalCount + ' ' + o.interval + 's' : 'per ' + o.interval}` : null;
   const prices = ['weekly', 'monthly', 'yearly'].map(k => per(b && b[k])).filter(Boolean);
   return `<div class="plan-card"><div class="plan-price">Free</div><p>The chart, all 13 indicators, the indicator reading, stop-loss and take-profit levels with their odds, the measured base rate, practice trading and every lesson. ${AI_FREE_DAILY} written reports a day.</p></div>`
-    + `<div class="plan-card"><div class="plan-price">Pro</div><p>Unlimited written reports (up to ${PRO_AI_DAILY} a day), reading an uploaded chart image, the screener, side-by-side compare and extra take-profit levels.`
+    + `<div class="plan-card"><div class="plan-price">Pro</div><p>Unlimited written reports (up to ${PRO_AI_DAILY} a day), price ranges at 80% to 95%, the screener, side-by-side compare and extra take-profit levels.`
     + (prices.length ? ` ${esc(prices.join(', '))}.` : '')
     + (TRIAL_DAYS > 0 ? ` A first subscription starts with a ${TRIAL_DAYS}-day free trial.` : '')
     + ` Renews automatically until you cancel; cancel any time from this page.</p></div>`;
@@ -5772,7 +5714,6 @@ const server = http.createServer(async (req, res) => {
     }
     if (url === '/api/analyze' && req.method === 'POST') return await handleAnalyze(req, res);
     if (url === '/api/analyze-stream' && req.method === 'POST') return await handleAnalyzeStream(req, res);
-    if (url === '/api/analyze-image' && req.method === 'POST') return await handleAnalyzeImage(req, res);
     if (url === '/api/auth/signup' && req.method === 'POST') return await handleSignup(req, res);
     if (url === '/api/auth/login' && req.method === 'POST') return await handleLogin(req, res);
     if (url === '/api/auth/google' && req.method === 'GET') return await handleGoogleStart(req, res);

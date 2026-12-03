@@ -271,7 +271,7 @@
   }
   function fmtDayShort(iso) { try { return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); } catch (e) { return iso; } }
   function renderBands(bands, earn, locked) {
-    if (locked) { $('bands').innerHTML = `<p class="compare-note">The 8 in 10 ranges for the next day, week and month are part of <a href="/pricing" data-view="pricing">Pro</a>. Your swing trade above shows the 5, 6 and 7 in 10 ranges for free.</p>`; return; }
+    if (locked) { $('bands').innerHTML = `<p class="compare-note">The 80% ranges for the next day, week and month are part of <a href="/pricing" data-view="pricing">Pro</a>. Your swing trade above shows ranges from 50% to 75% for free.</p>`; return; }
     if (!bands || !bands.length) { $('bands').innerHTML = `<p class="compare-note">Ranges are worked out from daily prices. Switch the chart to 1 day to see them.</p>`; return; }
     const lo = Math.min(...bands.map(b => b.low)), hi = Math.max(...bands.map(b => b.high));
     const span = (hi - lo) || 1, pct = (v) => (v - lo) / span * 100;
@@ -337,11 +337,10 @@
   // ---- Your trade: a planned hold of 2 to 20 trading days ----
   const HOLD_CHOICES = [2, 3, 5, 10, 15, 20];
   let holdSide = 'long', holdN = 5, holdData = null, holdAcc = 0;
-  const inTen = (L) => `${L === 95 ? '9.5' : L / 10} in 10`;
   // The accuracy actually used: the one chosen if this reader can see it,
   // otherwise 8 in 10 for Pro and 7 in 10 for everyone else.
-  const accFor = (r, pro) => { const ok = (L) => r && r.levels && r.levels[L]; return ok(holdAcc) ? holdAcc : ok(80) ? 80 : ok(70) ? 70 : [95, 90, 60, 50].find(ok) || null; };
-  try { const v = JSON.parse(localStorage.getItem('cg_hold') || 'null'); if (v) { if (v.side === 'short') holdSide = 'short'; if ([50, 60, 70, 80, 90, 95].includes(v.acc)) holdAcc = v.acc; if (v.n >= 2 && v.n <= 20) holdN = HOLD_CHOICES.reduce((a, c) => Math.abs(c - v.n) < Math.abs(a - v.n) ? c : a, 5); } } catch (e) {}
+  const accFor = (r, pro) => { const ok = (L) => r && r.levels && r.levels[L]; return ok(holdAcc) ? holdAcc : ok(80) ? 80 : ok(70) ? 70 : [75, 65, 60, 55, 50].find(ok) || null; };
+  try { const v = JSON.parse(localStorage.getItem('cg_hold') || 'null'); if (v) { if (v.side === 'short') holdSide = 'short'; if (v.acc >= 50 && v.acc <= 95 && v.acc % 5 === 0) holdAcc = v.acc; if (v.n >= 2 && v.n <= 20) holdN = HOLD_CHOICES.reduce((a, c) => Math.abs(c - v.n) < Math.abs(a - v.n) ? c : a, 5); } } catch (e) {}
   const saveHold = () => { try { localStorage.setItem('cg_hold', JSON.stringify({ side: holdSide, n: holdN, acc: holdAcc })); } catch (e) {} };
   function fmtDayLong(iso) { try { return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); } catch (e) { return iso; } }
   function renderHold(d) {
@@ -356,10 +355,11 @@
     const ccy = holdData.currency || '', f = (v) => (+v).toFixed(2), N = holdN, long = holdSide === 'long';
     const pc = (a, b) => { const x = (b / a - 1) * 100; return (x >= 0 ? '+' : '') + x.toFixed(1) + '%'; };
     const exitDay = H.dates[N - 1], rg = H.ranges.find(r => r.days === N), acc = accFor(rg), lv = acc && rg.levels[acc];
-    $('holdAcc').querySelectorAll('.hold-chip').forEach(b => { const L = +b.dataset.l, lock = !H.pro && L >= 80, on = L === acc;
-      b.classList.toggle('active', on); b.classList.toggle('locked', lock); b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      b.title = lock ? 'Part of Pro' : ''; b.innerHTML = esc(inTen(L)) + (lock ? ' <span class="pro-pill">Pro</span>' : ''); });
-    $('holdAccNote').innerHTML = H.pro ? 'The surer you want to be, the wider the range.' : 'The surer you want to be, the wider the range. 8, 9 and 9.5 in 10 are part of <a href="/pricing" data-view="pricing">Pro</a>.';
+    { const el = $('holdAcc'), pos = (v) => (v - 50) / 45 * 100;
+      el.value = acc; $('holdAccOut').textContent = acc + '%';
+      el.style.setProperty('--fill', pos(acc) + '%'); el.style.setProperty('--lock', H.pro ? '100%' : pos(77.5) + '%');
+      el.classList.toggle('free', !H.pro); $('accProMark').hidden = !!H.pro;
+      $('holdAccNote').innerHTML = H.pro ? 'The surer you want to be, the wider the range.' : 'The surer you want to be, the wider the range. 80% and up is part of <a href="/pricing" data-view="pricing">Pro</a>.'; }
     const t = side.targets, k = N - 1;
     const hit1 = side.hitBy[0][k], stop1 = side.stopBy[0][k], neither = Math.max(0, 100 - hit1 - stop1);
     const hit2 = side.hitBy[1] ? side.hitBy[1][k] : null;
@@ -369,7 +369,7 @@
     const stat = (label, val, sub, cls) => `<div class="hold-stat ${cls || ''}"><div class="hold-stat-l">${label}</div><div class="hold-stat-v">${val}</div>${sub ? `<div class="hold-stat-s">${sub}</div>` : ''}</div>`;
     $('holdBody').innerHTML =
       `<div class="hold-exit"><span class="hold-exit-l">${long ? 'Sell by the close on' : 'Buy back by the close on'}</span><span class="hold-exit-d">${esc(fmtDayLong(exitDay))}</span><span class="hold-exit-s">${N} trading days after ${esc(fmtDayShort(H.asOf))}, skipping weekends and market holidays</span></div>`
-      + (lv ? `<p class="hold-range">By then the price will likely be between <b>${f(lv.low)}</b> and <b>${f(lv.high)}</b> ${esc(ccy)} <span class="muted">(${pc(side.entry, lv.low)} to ${pc(side.entry, lv.high)}, ${acc === 80 ? 'an' : 'a'} ${inTen(acc)} chance)</span>.</p>` : '')
+      + (lv ? `<p class="hold-range">By then the price will likely be between <b>${f(lv.low)}</b> and <b>${f(lv.high)}</b> ${esc(ccy)} <span class="muted">(${pc(side.entry, lv.low)} to ${pc(side.entry, lv.high)}, ${acc}% chance)</span>.</p>` : '')
       + (earnIn ? `<p class="hold-earn"><b>Earnings inside your hold:</b> ${esc(fmtDayShort(e.next))}. Stocks can jump on a release, so the range above is drawn wider for it.</p>` : '')
       + `<div class="hold-grid">`
       + stat(`Stop · ${f(side.stop)}`, `${stop1}%`, `chance it is hit first (${pc(side.entry, side.stop)})`, 'bad')
@@ -380,11 +380,14 @@
       + `<p class="hold-note">${med ? `When the first target was reached, it typically took about ${med} trading day${med === 1 ? '' : 's'}. ` : ''}The target is the same distance from your entry as the stop, so these odds come from how far ${esc(holdData.symbol || 'the stock')} moves, not which way: direction is about a coin flip. A gap can skip past a stop.</p>`;
   }
   $('holdN').querySelectorAll('.hold-chip').forEach(b => b.addEventListener('click', () => { holdN = +b.dataset.n; saveHold(); renderHold(); if (lastData) showChartCall(lastData); }));
-  $('holdAcc').querySelectorAll('.hold-chip').forEach(b => b.addEventListener('click', () => {
-    const L = +b.dataset.l;
-    if (holdData && holdData.hold && !holdData.hold.pro && L >= 80) { showView('pricing'); return; }
+  // Free readers can slide to 75%; 80% and up is Pro, so the handle stops
+  // there and the note points to Pro instead of jumping away mid-drag.
+  $('holdAcc').addEventListener('input', () => {
+    let L = Math.round(+$('holdAcc').value / 5) * 5;
+    const pro = holdData && holdData.hold && holdData.hold.pro;
+    if (!pro && L >= 80) { L = 75; $('holdAccNote').classList.add('flash'); setTimeout(() => $('holdAccNote').classList.remove('flash'), 900); }
     holdAcc = L; saveHold(); renderHold(); if (lastData) showChartCall(lastData);
-  }));
+  });
   $('holdSide').querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => { holdSide = b.dataset.side === 'short' ? 'short' : 'long'; saveHold(); renderHold(); }));
 
   function renderLevels(d) {
@@ -698,10 +701,8 @@
       desc: 'Revenue, margins, valuation ratios and company profile.' },
     { k: 'news',         on: true,  sel: '#newsCard',       name: 'News',
       desc: 'Recent headlines for the symbol.' },
-    { k: 'summary',      on: true,  sel: '.ai-card:not(.upload-card)', name: 'Written summary',
+    { k: 'summary',      on: true,  sel: '.ai-card', name: 'Written summary',
       desc: 'Two sentences on where the price will likely land and what could move it more.' },
-    { k: 'upload',       on: true,  sel: '.upload-card',    name: 'Read a chart screenshot',
-      desc: 'Upload a chart image and have it read.' },
     { k: 'overlays',     on: true,  sel: '#overlays',       name: 'Chart layer buttons',
       desc: 'The Candles / SMA / Projection toggles above the chart.' },
     { k: 'ranges',       on: true,  sel: '.tf-group',       name: 'Candle size and history',
@@ -2176,7 +2177,7 @@
         + (t ? `<span><i class="lv-dot good"></i>Target <b>${esc(pxFmt(t.price))}</b></span>` : '')
         + `<span class="muted">${L.direction === 'short' ? 'if you sell short' : 'if you buy'}</span>`
       : '';
-    $('homeCallWhy').textContent = `${inTen(a5)} chance SPY closes in this range ${H && H.dates ? 'on ' + fmtDayLong(H.dates[4]) : 'a week from now'}. It says how far the price may move, not which way.`;
+    $('homeCallWhy').textContent = `${a5}% chance SPY closes in this range ${H && H.dates ? 'on ' + fmtDayLong(H.dates[4]) : 'a week from now'}. It says how far the price may move, not which way.`;
     // First time the call shows, it plays in; live refreshes after that don't.
     const hc = $('homeCall');
     if (hc.classList.contains('hidden') && !hc.dataset.played) { hc.dataset.played = '1'; hc.classList.add('hc-in'); }
@@ -2280,9 +2281,9 @@
     if (!d) return null;
     const H = d.hold, f = (v) => (+v).toFixed(2);
     const r = H && H.ranges && H.ranges.find(x => x.days === holdN && x.levels), acc = accFor(r), x = acc && r.levels[acc];
-    if (x) return { k: `Likely by ${fmtDayLong(H.dates[holdN - 1])}`, v: `${f(x.low)} to ${f(x.high)}`, m: `${inTen(acc)} chance it closes in this range, ${holdN} trading days out` };
+    if (x) return { k: `Likely by ${fmtDayLong(H.dates[holdN - 1])}`, v: `${f(x.low)} to ${f(x.high)}`, m: `${acc}% chance it closes in this range, ${holdN} trading days out` };
     const b = (d.bands || []).find(x => x.days === 5 || x.days === 7);
-    if (b) return { k: 'Likely in 1 week', v: `${f(b.low)} to ${f(b.high)}`, m: '8 in 10 chance it closes in this range' };
+    if (b) return { k: 'Likely in 1 week', v: `${f(b.low)} to ${f(b.high)}`, m: '80% chance it closes in this range' };
     return null;
   }
   function showChartCall(d) {
@@ -2398,46 +2399,6 @@
   }
 
   $('searchForm').addEventListener('submit', (ev) => { ev.preventDefault(); hideSuggest(); run(); });
-
-  // ---- Image upload: read a chart screenshot, send to Claude vision ----
-  let imgData = null;
-  const dz = $('dropzone');
-  function loadFile(file) {
-    if (!file || !/^image\/(png|jpeg|gif|webp)$/.test(file.type)) {
-      $('imgResult').textContent = 'Please choose a PNG, JPEG, GIF, or WebP image.';
-      $('imgResult').classList.remove('hidden'); return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = reader.result;
-      imgData = { base64: dataUrl.split(',')[1], mediaType: file.type };
-      const prev = $('imgPreview'); prev.src = dataUrl; prev.classList.remove('hidden');
-      $('dropText').classList.add('hidden');
-      $('imgBtn').classList.remove('hidden');
-      $('imgResult').classList.add('hidden');
-    };
-    reader.readAsDataURL(file);
-  }
-  $('imgInput').addEventListener('change', (e) => loadFile(e.target.files[0]));
-  ['dragover', 'dragenter'].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('drag'); }));
-  ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('drag'); }));
-  dz.addEventListener('drop', (e) => { if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
-  $('imgBtn').addEventListener('click', async () => {
-    if (!imgData) return;
-    $('imgBtn').disabled = true; $('imgBtn').textContent = 'Analyzing…';
-    $('imgResult').textContent = ''; $('imgResult').classList.add('hidden');
-    try {
-      const r = await fetchTimeout('/api/analyze-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: imgData.base64, mediaType: imgData.mediaType }) }, 60000);
-      const j = await r.json();
-      if (isProGate(j)) { $('imgResult').innerHTML = proGateHtml(j); $('imgResult').classList.remove('hidden'); return; }
-      $('imgResult').textContent = j.summary || j.error || 'No analysis available.';
-    } catch (e) {
-      $('imgResult').textContent = e && e.name === 'AbortError'
-        ? 'Reading the image took too long. Try again, or use a smaller screenshot.'
-        : 'Analysis unavailable.';
-    }
-    finally { $('imgResult').classList.remove('hidden'); $('imgBtn').disabled = false; $('imgBtn').textContent = 'Analyze image'; }
-  });
 
   // ---- Accounts + watchlist ----
   let currentUser = null, currentStreak = null, watchSymbols = [], authMode = 'login', billingOn = false, billingPlans = {};
@@ -3981,7 +3942,7 @@
   // What the daily allowance becomes once the launch period ends. The server
   // reports null while everything is open, so this cannot be read from limits.
   const AI_FALLBACK_N = 3;
-  const PRICING_LEAD_AFTER = 'Every chart comes with a stop, a target and the reason, in plain English. The chart is open to anyone; every indicator, the stop-loss and take-profit levels and the measured base rate are free with an account. Pro starts with a written report on every call, so you understand the reasoning behind it, not just the levels. It also adds chart-image reading, the screener and side-by-side compare, and more take-profit levels.';
+  const PRICING_LEAD_AFTER = 'Every chart comes with a stop, a target and the reason, in plain English. The chart is open to anyone; every indicator, the stop-loss and take-profit levels and the measured base rate are free with an account. Pro starts with a written report on every call, so you understand the reasoning behind it, not just the levels. It also adds price ranges at 80% to 95%, the screener and side-by-side compare, and more take-profit levels.';
   // The front page's two-plan summary: the allowance and the prices come
   // from the server, so the page never quotes a number Stripe disagrees with.
   function renderHomePlans() {
@@ -4024,11 +3985,10 @@
         ? `Watchlist and price alerts, no limit (capped from ${launchDateAfter()})`
         : `Watchlist up to ${limits.watchMax || 10}, ${limits.alertMax || 3} price alerts`, 1],
       ['Every lesson', 1],
-      ['Price ranges at 5, 6 or 7 in 10', 1],
-      ['Price ranges at 8, 9 or 9.5 in 10 (Pro)', 0],
+      ['Price ranges from 50% to 75% sure', 1],
+      ['Price ranges from 80% to 95% sure (Pro)', 0],
       // Open right now, but saying so without saying they change would be the
       // kind of small dishonesty people notice on the day it changes.
-      ['Chart-image reading' + (launch.free ? ` (Pro from ${launchDateAfter()})` : ''), launch.free ? 1 : 0],
       ['Screener and side-by-side compare' + (launch.free ? ` (Pro from ${launchDateAfter()})` : ''), launch.free ? 1 : 0],
     ];
     const periods = [['weekly', 'Weekly'], ['monthly', 'Monthly'], ['yearly', 'Yearly']].filter(([k]) => billingPlans && billingPlans[k]);
@@ -4080,7 +4040,7 @@
     $('pricingLead').innerHTML = launch.free
       ? `<strong>Everything is free for everyone through ${esc(launchDate())}.</strong> `
         + `Every feature listed below is open on a free account until then, with no subscription and no daily limits. `
-        + `From ${esc(launchDateAfter())}, unlimited written reports, chart-image reading, the screener, `
+        + `From ${esc(launchDateAfter())}, unlimited written reports, price ranges at 80% to 95%, the screener, `
         + `side-by-side compare and extra take-profit levels become part of Pro. The chart, every indicator, the `
         + `stop-loss and take-profit levels and the measured base rate stay free after that date too.`
       : PRICING_LEAD_AFTER;
