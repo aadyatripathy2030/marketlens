@@ -5672,6 +5672,11 @@ const server = http.createServer(async (req, res) => {
       if (KNOWN_API.has(url)) usage[url] = (usage[url] || 0) + 1;
       else usage['/api/(unknown)'] = (usage['/api/(unknown)'] || 0) + 1;
     }
+    // Keep-alive target (Dec 3 2026): tiny, uncached, touches nothing.
+    if (url === '/healthz') {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end('ok');
+    }
     if (url === '/robots.txt') {
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end(ROBOTS_TXT + `Sitemap: ${siteOrigin(req)}/sitemap.xml\n`);
@@ -5854,6 +5859,19 @@ db.init().then(async (storeMode) => {
     startStreakMail();
     startAccuracyLoop();
     if (process.env.VIX_OFF !== '1') loadVix();
+    // Keep-alive (Dec 3 2026). Render's free plan puts the service to sleep
+    // after 15 minutes with no incoming requests, and the next visitor waits
+    // about 15 seconds for it to wake. While running, the server calls its own
+    // public address every 10 minutes; that goes through Render's front door,
+    // so it counts as a visit. A scheduled GitHub Action (.github/workflows/
+    // keep-alive.yml) does the same from outside, to wake it after a restart.
+    // Off with KEEP_ALIVE=0.
+    const selfUrl = process.env.RENDER_EXTERNAL_URL;
+    if (selfUrl && process.env.KEEP_ALIVE !== '0') {
+      setInterval(() => {
+        try { https.get(selfUrl.replace(/\/$/, '') + '/healthz', (r) => r.resume()).on('error', () => {}).setTimeout(10000, function () { this.destroy(); }); } catch (e) {}
+      }, 10 * 60e3).unref();
+    }
     // Warm what the first visitors need, so a fresh start (Render's free
     // plan sleeps when idle) does not make them wait: the SEC company list,
     // and the front page's sample chart.
