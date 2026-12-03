@@ -34,3 +34,5 @@
   if (weak) d.classList.add('weak');
   window.CG_DEVICE = { touch: !!touch, phone: !!phone, tablet: !!tablet, weak: !!weak };
 })();
+// Marks the page loaded, so decorative motion can start after first paint.
+window.addEventListener('load', function () { setTimeout(function () { document.documentElement.classList.add('loaded'); }, 600); }, { once: true });

@@ -353,7 +353,10 @@
   const accFor = (r, pro) => { const ok = (L) => r && r.levels && r.levels[L]; return ok(holdAcc) ? holdAcc : ok(80) ? 80 : ok(70) ? 70 : [75, 65, 60, 55, 50].find(ok) || null; };
   try { const v = JSON.parse(localStorage.getItem('cg_hold') || 'null'); if (v) { if (v.side === 'short') holdSide = 'short'; if (v.acc >= 50 && v.acc <= 95 && v.acc % 5 === 0) holdAcc = v.acc; if (v.n >= 2 && v.n <= 20) holdN = HOLD_CHOICES.reduce((a, c) => Math.abs(c - v.n) < Math.abs(a - v.n) ? c : a, 5); } } catch (e) {}
   const saveHold = () => { try { localStorage.setItem('cg_hold', JSON.stringify({ side: holdSide, n: holdN, acc: holdAcc })); } catch (e) {} };
-  function fmtDayLong(iso) { try { return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); } catch (e) { return iso; } }
+  // One formatter, built once: building it on every call cost about 0.1s of
+  // the first load on a phone.
+  let dayLongFmt = null;
+  function fmtDayLong(iso) { try { dayLongFmt = dayLongFmt || new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); return dayLongFmt.format(new Date(iso + 'T12:00:00Z')); } catch (e) { return iso; } }
   function renderHold(d) {
     if (d !== undefined) holdData = d;
     const H = holdData && holdData.hold, card = $('holdCard');
@@ -1150,7 +1153,9 @@
       if (del && i === 0) { del = false; w = (w + 1) % words.length; timer = setTimeout(tick, 350); return; }
       timer = setTimeout(tick, del ? 45 : 95);
     };
-    timer = setTimeout(tick, 1400);
+    // Starts once the page has finished loading, so it does not compete with it.
+    const begin = () => { timer = setTimeout(tick, 1400); };
+    if (document.readyState === 'complete') begin(); else window.addEventListener('load', begin, { once: true });
   })();
 
   // ---- Scroll reveal ----
@@ -2443,6 +2448,28 @@
   }
 
   $('searchForm').addEventListener('submit', (ev) => { ev.preventDefault(); hideSuggest(); run(); });
+
+  // WebMCP (Dec 3 2026): lets an AI agent in the browser ask for a reading
+  // directly instead of driving the page. Only where the browser supports it.
+  try {
+    const mc = document.modelContext || navigator.modelContext;
+    if (mc && typeof mc.registerTool === 'function') {
+      mc.registerTool({
+        name: 'get_stock_reading',
+        description: 'Analyze a US stock or crypto pair on ChartGauge and return the likely price range for the chosen hold, with its chance, and whether it is more likely up or down. Educational, not financial advice.',
+        inputSchema: { type: 'object', properties: { symbol: { type: 'string', description: 'Stock symbol or crypto pair, e.g. AAPL or BTC/USD' } }, required: ['symbol'] },
+        async execute({ symbol }) {
+          const sym = String(symbol || '').trim().toUpperCase().slice(0, 16);
+          if (!sym) return { content: [{ type: 'text', text: 'No symbol given.' }] };
+          showView('analyze'); $('symbol').value = sym; await run(sym);
+          const t = (id) => { const e = document.getElementById(id); return e ? e.textContent.trim() : ''; };
+          const range = document.querySelector('.hold-range');
+          const text = [sym, t('price'), t('vMeta'), range ? range.textContent.trim() : ''].filter(Boolean).join('\n');
+          return { content: [{ type: 'text', text: text || ('Could not load ' + sym + '.') }] };
+        },
+      });
+    }
+  } catch (e) {}
 
   // ---- Accounts + watchlist ----
   let currentUser = null, currentStreak = null, watchSymbols = [], authMode = 'login', billingOn = false, billingPlans = {};

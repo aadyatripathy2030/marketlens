@@ -2915,3 +2915,19 @@ html.adv-off .adv { display: none !important; }
 .view:not(#view-home) :is(.btn, .ov, .tf-group button, .hold-chip, .seg-btn, .learn-tab):active { transform: scale(.97); }
 @media (prefers-reduced-motion: reduce) { .view:not(#view-home) * { transition-duration: .01ms !important; } .view:not(#view-home) :is(.btn, .ov, .hold-chip, .seg-btn, .learn-tab):active { transform: none; } }
 @media (max-width: 640px) { .view:not(#view-home) .view-h { font-size: 24px; } #view-analyze :is(#techCard, #patCard, #bandsCard, #levelsCard, #fundCard, #newsCard, .ai-card) { margin-top: 32px; } }
+
+/* No layout shift (Dec 3 2026): the launch and install notices appear after
+   the page has drawn, so they float over the bottom of the screen instead of
+   pushing everything down (Lighthouse counted that as a 0.14 shift). */
+.launch-bar, .install-bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 60;
+  width: min(720px, calc(100% - 32px)); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.4), 0 2px 6px rgba(0,0,0,.25); }
+.install-bar:not(.hidden) ~ .launch-bar { bottom: 88px; }
+.launch-bar { background: color-mix(in srgb, var(--accent) 14%, var(--card)); border: 1px solid var(--border); }
+.install-bar { border: 1px solid var(--border); }
+/* The background drifts only once the page has loaded (html.loaded is set on
+   window load), so the first seconds go to drawing the page. Same look. */
+html:not(.loaded) .bg-blobs i { animation-play-state: paused; }
+/* Product pages fill at least the screen while their content loads, so the
+   footer starts below the fold instead of jumping down when lessons, plans
+   or charts arrive (Learn measured a 0.47 shift from this). */
+.view:not(#view-home) { min-height: 100vh; }

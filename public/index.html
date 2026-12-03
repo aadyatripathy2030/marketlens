@@ -109,8 +109,8 @@
         <p class="hero-kicker">A swing trading plan before you risk money</p>
         <h1 class="hero-h">The stop, the target, and the odds of hitting each.</h1>
         <p class="hero-sub">Every chart comes with a price range, a stop and a target, in plain English. Search any stock or crypto pair: ChartGauge shows where the price will likely land by the day you plan to sell, sets the exits from how far the price really moves, and shows the odds of reaching each. Claude AI writes it up in plain English (a few reports a day free, every one on Pro), and on Pro it can read a screenshot of any chart you upload.</p>
-        <form class="hero-search" id="heroForm">
-          <input id="heroInput" class="input" aria-label="Search for a stock or crypto pair" placeholder="Apple, NVDA, BTC/USD" autocomplete="off" maxlength="16" />
+        <form class="hero-search" id="heroForm" toolname="analyze_stock_home" tooldescription="Open the ChartGauge analysis for a US stock or crypto pair: its chart, likely price range, stop loss and take profit.">
+          <input id="heroInput" name="symbol" toolparamdescription="Stock symbol or company name, e.g. AAPL, Apple, BTC/USD" class="input" aria-label="Search for a stock or crypto pair" placeholder="Apple, NVDA, BTC/USD" autocomplete="off" maxlength="16" />
           <button type="submit" class="btn btn-primary">Get a free reading</button>
         </form>
         <p class="hero-assure">Free account, no card. New to charts? <a href="/learn" data-view="learn">19 free lessons</a></p>
@@ -266,9 +266,9 @@
   <section class="view hidden" id="view-analyze">
   <h1 class="view-h" id="analyzeH">Chart analysis</h1>
   <div class="controls">
-    <form class="search" id="searchForm">
+    <form class="search" id="searchForm" toolname="analyze_stock" tooldescription="Analyze a US stock or crypto pair: chart, likely price range with its chance, stop loss and take profit.">
       <div class="search-box">
-        <input type="text" id="symbol" class="input" aria-label="Stock or crypto pair" placeholder="Stock or crypto pair: Apple, TSLA, BTC/USD" autocomplete="off" maxlength="16" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest" />
+        <input type="text" id="symbol" name="symbol" toolparamdescription="Stock symbol or company name, e.g. AAPL, Apple, BTC/USD" class="input" aria-label="Stock or crypto pair" placeholder="Stock or crypto pair: Apple, TSLA, BTC/USD" autocomplete="off" maxlength="16" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest" />
         <div class="suggest hidden" id="suggest" role="listbox"></div>
       </div>
       <button type="submit" class="btn btn-primary" id="goBtn">Analyze</button>
@@ -585,24 +585,24 @@
   <section class="view hidden" id="view-screener">
     <h1 class="view-h sc-h">Stock screener</h1>
     <p class="sc-sub">Large US stocks, narrowed by sector, size and price. Pick one to get its reading.</p>
-    <form class="sc-bar" id="screenForm">
-      <select id="scSector" class="sel" aria-label="Sector">
+    <form class="sc-bar" id="screenForm" toolname="screen_stocks" tooldescription="List large US stocks filtered by sector and company size (Pro).">
+      <select id="scSector" name="sector" toolparamdescription="Sector to filter by" class="sel" aria-label="Sector">
         <option value="">All sectors</option>
         <option>Technology</option><option>Communication Services</option><option>Consumer Cyclical</option>
         <option>Consumer Defensive</option><option>Financial Services</option><option>Healthcare</option>
         <option>Energy</option><option>Industrials</option><option>Basic Materials</option>
         <option>Utilities</option><option>Real Estate</option>
       </select>
-      <select id="scCap" class="sel" aria-label="Company size">
+      <select id="scCap" name="size" toolparamdescription="Company size to filter by" class="sel" aria-label="Company size">
         <option value="">Any size</option>
         <option value="mega">Over $200B</option>
         <option value="large">$10B to $200B</option>
         <option value="mid">$2B to $10B</option>
       </select>
       <div class="sc-price">
-        <input id="scPriceMin" class="input sc-in" placeholder="Min price" inputmode="decimal" aria-label="Minimum price" />
+        <input id="scPriceMin" name="min_price" toolparamdescription="Lowest share price in US dollars" class="input sc-in" placeholder="Min price" inputmode="decimal" aria-label="Minimum price" />
         <span class="sc-dash" aria-hidden="true">to</span>
-        <input id="scPriceMax" class="input sc-in" placeholder="Max price" inputmode="decimal" aria-label="Maximum price" />
+        <input id="scPriceMax" name="max_price" toolparamdescription="Highest share price in US dollars" class="input sc-in" placeholder="Max price" inputmode="decimal" aria-label="Maximum price" />
       </div>
       <button class="sc-clear hidden" type="reset" id="scClear">Clear</button>
     </form>
@@ -613,10 +613,10 @@
   <section class="view hidden" id="view-alerts">
     <h1 class="view-h">Price alerts</h1>
     <p class="learn-lead">Get flagged when a stock crosses your target. Alerts are checked each time you open this page.</p>
-    <form class="alert-form" id="alertForm">
-      <input id="alSymbol" class="input sc-in" placeholder="Stock or pair" maxlength="16" autocomplete="off" />
-      <select id="alDir" class="sel"><option value="above">rises above</option><option value="below">falls below</option></select>
-      <input id="alTarget" class="input sc-in" placeholder="Target $" inputmode="decimal" />
+    <form class="alert-form" id="alertForm" toolname="create_price_alert" tooldescription="Email me when a stock crosses a target price.">
+      <input id="alSymbol" name="symbol" aria-label="Stock or pair" toolparamdescription="Stock symbol, e.g. AAPL" class="input sc-in" placeholder="Stock or pair" maxlength="16" autocomplete="off" />
+      <select id="alDir" name="direction" aria-label="Direction" toolparamdescription="Alert when the price goes above or below the target" class="sel"><option value="above">rises above</option><option value="below">falls below</option></select>
+      <input id="alTarget" name="target" aria-label="Target price" toolparamdescription="Target price in US dollars" class="input sc-in" placeholder="Target $" inputmode="decimal" />
       <button class="btn btn-primary" type="submit">Add alert</button>
     </form>
     <p class="auth-status" id="alMsg" role="status"></p>
@@ -626,8 +626,8 @@
   <!-- COMPARE -->
   <section class="view hidden" id="view-compare">
     <h1 class="view-h">Compare stocks</h1>
-    <form class="compare-add" id="compareForm">
-      <input id="compareInput" class="input" placeholder="Add a stock or pair: NVDA, BTC/USD" maxlength="16" autocomplete="off" />
+    <form class="compare-add" id="compareForm" toolname="add_to_compare" tooldescription="Add a stock or crypto pair to the side-by-side comparison (Pro).">
+      <input id="compareInput" name="symbol" aria-label="Stock or pair to add" toolparamdescription="Stock symbol, e.g. NVDA" class="input" placeholder="Add a stock or pair: NVDA, BTC/USD" maxlength="16" autocomplete="off" />
       <button class="btn btn-primary" type="submit">Add</button>
     </form>
     <div class="compare-chips" id="compareChips"></div>
@@ -876,14 +876,14 @@
       <div class="code-done" id="codeDone" aria-hidden="true">
         <svg viewBox="0 0 96 96" width="96" height="96"><circle class="cd-ring" cx="48" cy="48" r="44"/><path class="cd-tick" d="M30 49.5l12 12 24-26"/></svg>
       </div>
-      <form id="authCodeForm" novalidate>
+      <form id="authCodeForm" novalidate toolname="enter_sign_in_code" tooldescription="Enter the 6-digit code ChartGauge emailed to finish signing in.">
         <div class="otp" id="otp" data-state="idle" role="group" aria-label="6-digit sign-in code">
-          <input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Digit 1 of 6" />
-          <input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Digit 2 of 6" />
-          <input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Digit 3 of 6" />
-          <input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Digit 4 of 6" />
-          <input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Digit 5 of 6" />
-          <input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Digit 6 of 6" />
+          <input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Digit 1 of 6" name="digit1" toolparamdescription="Digit 1 of the 6-digit code" />
+          <input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Digit 2 of 6" name="digit2" toolparamdescription="Digit 2 of the 6-digit code" />
+          <input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Digit 3 of 6" name="digit3" toolparamdescription="Digit 3 of the 6-digit code" />
+          <input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Digit 4 of 6" name="digit4" toolparamdescription="Digit 4 of the 6-digit code" />
+          <input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Digit 5 of 6" name="digit5" toolparamdescription="Digit 5 of the 6-digit code" />
+          <input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Digit 6 of 6" name="digit6" toolparamdescription="Digit 6 of the 6-digit code" />
         </div>
         <div class="auth-err hidden" id="authCodeErr" role="alert"></div>
         <button type="submit" class="btn btn-primary btn-block" id="authCodeSubmit">Sign in</button>
@@ -930,11 +930,11 @@
     <button class="modal-x" id="authClose" aria-label="Close">×</button>
     <h2 class="modal-title" id="authTitle">Sign in</h2>
     <p class="modal-sub" id="authSub">Save your watchlist and pick up where you left off, on any device.</p>
-    <form id="authForm">
-      <input type="email" id="authEmail" class="input" placeholder="you@email.com" aria-label="Email address" autocomplete="email" />
-      <input type="password" id="authPass" class="input" placeholder="Password (8+ characters)" aria-label="Password" autocomplete="current-password" />
+    <form id="authForm" toolname="sign_in" tooldescription="Sign in to ChartGauge, or create a free account, with email and password.">
+      <input type="email" id="authEmail" name="email" toolparamdescription="Account email address" class="input" placeholder="you@email.com" aria-label="Email address" autocomplete="email" />
+      <input type="password" id="authPass" name="password" toolparamdescription="Account password, 8 or more characters" class="input" placeholder="Password (8+ characters)" aria-label="Password" autocomplete="current-password" />
       <!-- Sign-up only. Accounts are for adults (Terms), so it is asked, not assumed. -->
-      <label class="auth-age hidden" id="authAgeRow"><input type="checkbox" id="authAge" /> I am 18 or older</label>
+      <label class="auth-age hidden" id="authAgeRow"><input type="checkbox" id="authAge" name="adult" toolparamdescription="Confirms the person is 18 or older" /> I am 18 or older</label>
       <div class="auth-err hidden" id="authErr" role="alert"></div>
       <button type="submit" class="btn btn-primary btn-block" id="authSubmit">Sign in</button>
       <button type="button" class="btn btn-google btn-block hidden" id="authGoogle">
