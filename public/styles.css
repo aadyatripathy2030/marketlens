@@ -2978,3 +2978,5 @@ body[data-view="analyze"] .disclaimer { display: none; }
 #view-practice .setup-wrap { display: block; max-width: 440px; }
 #view-practice .paper-preset { padding: 10px 0; }
 @media (max-width: 700px) { #view-pricing .pricing { grid-template-columns: minmax(0, 1fr) !important; } }
+/* Your trade sits at the top, under the slider and above the chart. */
+#view-analyze #holdCard { margin: 0 0 24px; }

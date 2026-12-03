@@ -305,6 +305,25 @@
               <div class="acc-scale" aria-hidden="true"><span>Wider</span><span class="acc-pro-mark" id="accProMark">Pro</span><span>Tighter</span></div>
               <p class="hold-acc-note" id="holdAccNote"></p></div>
         </div>
+        <div class="card hidden" id="holdCard">
+          <div class="section-h">Your trade</div>
+          <div class="hold-in">
+            <div class="seg" id="holdSide" role="group" aria-label="Buy or sell short">
+              <button type="button" class="seg-btn active" data-side="long" aria-pressed="true">I buy</button>
+              <button type="button" class="seg-btn" data-side="short" aria-pressed="false">I sell short</button>
+            </div>
+            <div class="hold-days"><span class="hold-days-l">Hold for</span>
+              <div class="hold-chips" id="holdN" role="group" aria-label="How long you plan to hold">
+                <button type="button" class="hold-chip" data-n="2">2 days</button>
+                <button type="button" class="hold-chip" data-n="3">3 days</button>
+                <button type="button" class="hold-chip active" data-n="5">1 week</button>
+                <button type="button" class="hold-chip" data-n="10">2 weeks</button>
+                <button type="button" class="hold-chip" data-n="15">3 weeks</button>
+                <button type="button" class="hold-chip" data-n="20">4 weeks</button>
+              </div></div>
+          </div>
+          <div id="holdBody"></div>
+        </div>
         <div id="chartSlotAnalyze"></div>
         <div class="card chart-card" id="chartPanel">
           <div class="chart-top">
@@ -363,25 +382,6 @@
             <button type="button" class="btn btn-primary" id="chartWallSignup">Create account</button>
             <button type="button" class="btn btn-ghost" id="chartWallLogin">Sign in</button>
           </div>
-        </div>
-        <div class="card hidden" id="holdCard">
-          <div class="section-h">Your trade</div>
-          <div class="hold-in">
-            <div class="seg" id="holdSide" role="group" aria-label="Buy or sell short">
-              <button type="button" class="seg-btn active" data-side="long" aria-pressed="true">I buy</button>
-              <button type="button" class="seg-btn" data-side="short" aria-pressed="false">I sell short</button>
-            </div>
-            <div class="hold-days"><span class="hold-days-l">Hold for</span>
-              <div class="hold-chips" id="holdN" role="group" aria-label="How long you plan to hold">
-                <button type="button" class="hold-chip" data-n="2">2 days</button>
-                <button type="button" class="hold-chip" data-n="3">3 days</button>
-                <button type="button" class="hold-chip active" data-n="5">1 week</button>
-                <button type="button" class="hold-chip" data-n="10">2 weeks</button>
-                <button type="button" class="hold-chip" data-n="15">3 weeks</button>
-                <button type="button" class="hold-chip" data-n="20">4 weeks</button>
-              </div></div>
-          </div>
-          <div id="holdBody"></div>
         </div>
         <div class="card ai-card">
           <div class="ai-head">Written summary <span class="ai-badge" id="aiTag"></span></div>
