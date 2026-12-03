@@ -2805,17 +2805,6 @@ html.adv-off .adv { display: none !important; }
 .hold-acc { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; }
 .acc-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .acc-out { font-size: 22px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
-.acc-range { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; cursor: pointer; margin: 0; --fill: 44%; --lock: 100%; }
-.acc-range::-webkit-slider-runnable-track { height: 8px; border-radius: 9999px;
-  background: linear-gradient(90deg, var(--text) 0 var(--fill), var(--card-hi) var(--fill) var(--lock), transparent var(--lock)),
-              repeating-linear-gradient(135deg, var(--border) 0 4px, var(--card-hi) 4px 8px); border: 1px solid var(--border); }
-.acc-range::-moz-range-track { height: 8px; border-radius: 9999px;
-  background: linear-gradient(90deg, var(--text) 0 var(--fill), var(--card-hi) var(--fill) var(--lock), transparent var(--lock)),
-              repeating-linear-gradient(135deg, var(--border) 0 4px, var(--card-hi) 4px 8px); border: 1px solid var(--border); }
-.acc-range::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: var(--bg); border: 3px solid var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.35); transition: transform .12s; }
-.acc-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--bg); border: 3px solid var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
-.acc-range:active::-webkit-slider-thumb { transform: scale(1.12); }
-.acc-range:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 9999px; }
 .acc-scale { position: relative; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
 .acc-pro-mark { position: absolute; left: 44.4%; transform: translateX(-50%); color: var(--text); font-weight: 600; }
 .acc-pro-mark[hidden] { display: none; }
@@ -2828,3 +2817,39 @@ html.adv-off .adv { display: none !important; }
 
 .hold-updown { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
 .hold-updown b { color: var(--text); font-weight: 600; }
+
+/* Liquid glass slider (Dec 3 2026), after Apple's iOS 26 controls. At rest
+   the handle is a white pill on a thin track. Held, it swells into clear
+   glass: the track shows through it, a bright rim catches the light, and it
+   springs back on release. The native range input sits on top, invisible,
+   so keyboard, screen readers and touch work as before. */
+.lg-slider { --p: .33; --lock: 100%; --tw: 38px; --th: 24px; position: relative; height: 36px; touch-action: pan-y; }
+.lg-track { position: absolute; left: 0; right: 0; top: 50%; height: 6px; margin-top: -3px; border-radius: 9999px; overflow: hidden;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--muted) 35%, transparent) 0 var(--lock), transparent var(--lock)),
+              repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 45%, transparent) 0 4px, transparent 4px 8px); }
+.lg-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--tw) / 2 + var(--p) * (100% - var(--tw))); border-radius: 9999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--text) 75%, transparent), var(--text)); transition: width .12s ease-out; }
+.lg-thumb { position: absolute; top: 50%; left: calc(var(--p) * (100% - var(--tw))); width: var(--tw); height: var(--th); margin-top: calc(var(--th) / -2);
+  border-radius: 9999px; pointer-events: none; background: #fff;
+  box-shadow: 0 0 0 .5px rgba(0,0,0,.06), 0 3px 8px rgba(0,0,0,.28), 0 1px 1px rgba(0,0,0,.18);
+  transition: left .12s ease-out, transform .45s cubic-bezier(.34, 1.56, .64, 1), background .25s, box-shadow .25s, backdrop-filter .25s; }
+.lg-glint { position: absolute; inset: 0; border-radius: inherit; opacity: 0; transition: opacity .25s;
+  background: radial-gradient(120% 90% at 30% 0%, rgba(255,255,255,.75), rgba(255,255,255,0) 55%),
+              radial-gradient(90% 80% at 75% 110%, rgba(255,255,255,.35), rgba(255,255,255,0) 60%); }
+.lg-slider.drag .lg-thumb, .acc-range:active ~ .lg-thumb {
+  transform: scale(1.55, 1.7);
+  background: rgba(255,255,255,.08);
+  -webkit-backdrop-filter: blur(.6px) saturate(1.9) brightness(1.15); backdrop-filter: blur(.6px) saturate(1.9) brightness(1.15);
+  box-shadow: inset 0 0 0 .6px rgba(255,255,255,.75), inset 0 1px 1px rgba(255,255,255,.9), inset 0 -1px 2px rgba(255,255,255,.35),
+              inset 0 0 6px rgba(255,255,255,.18), 0 6px 16px rgba(0,0,0,.28); }
+.lg-slider.drag .lg-glint, .acc-range:active ~ .lg-thumb .lg-glint { opacity: 1; }
+:root[data-theme="light"] .lg-thumb { box-shadow: 0 0 0 .5px rgba(0,0,0,.1), 0 3px 8px rgba(30,40,90,.22), 0 1px 1px rgba(0,0,0,.12); }
+:root[data-theme="light"] .lg-slider.drag .lg-thumb { background: rgba(255,255,255,.18);
+  box-shadow: inset 0 0 0 .6px rgba(0,0,0,.12), inset 0 1px 1px rgba(255,255,255,1), inset 0 0 6px rgba(255,255,255,.5), 0 6px 16px rgba(30,40,90,.22); }
+.acc-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: grab; -webkit-appearance: none; appearance: none; background: transparent; }
+.acc-range:active { cursor: grabbing; }
+.acc-range::-webkit-slider-thumb { -webkit-appearance: none; width: 38px; height: 36px; }
+.acc-range::-moz-range-thumb { width: 38px; height: 36px; border: 0; }
+.lg-slider:has(.acc-range:focus-visible) .lg-thumb { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .lg-thumb, .lg-fill { transition: none; } .lg-slider.drag .lg-thumb { transform: scale(1.2); } }
+@media (prefers-reduced-transparency: reduce) { .lg-slider.drag .lg-thumb { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }

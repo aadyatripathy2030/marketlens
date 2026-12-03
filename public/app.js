@@ -369,8 +369,8 @@
     // Slider steps 0..9 run from the widest range (95%) to the tightest (50%).
     { const el = $('holdAcc'), step = (95 - acc) / 5, pos = (k) => k / 9 * 100;
       el.value = step; $('holdAccOut').innerHTML = lv ? `${!ccy || ccy === 'USD' ? '$' : ''}${(lv.high - lv.low).toFixed(2)}${ccy && ccy !== 'USD' ? ' ' + esc(ccy) : ''} range <span class="acc-pct">${acc}% chance</span>` : `${acc}% chance`;
-      el.style.setProperty('--fill', pos(step) + '%'); el.style.setProperty('--lock', H.pro ? '100%' : pos(3.5) + '%');
-      el.classList.toggle('free', !H.pro); $('accProMark').hidden = !!H.pro;
+      const box = $('accSlider'); box.style.setProperty('--p', step / 9); box.style.setProperty('--lock', H.pro ? '100%' : pos(3.5) + '%');
+      box.classList.toggle('free', !H.pro); $('accProMark').hidden = !!H.pro;
       $('holdAccNote').innerHTML = H.pro ? 'The tighter the range, the lower the chance the price lands in it.' : 'The tighter the range, the lower the chance the price lands in it. Tighter ranges are part of <a href="/pricing" data-view="pricing">Pro</a>.'; }
     const t = side.targets, k = N - 1;
     const hit1 = side.hitBy[0][k], stop1 = side.stopBy[0][k], neither = Math.max(0, 100 - hit1 - stop1);
@@ -396,6 +396,12 @@
   $('holdN').querySelectorAll('.hold-chip').forEach(b => b.addEventListener('click', () => { holdN = +b.dataset.n; saveHold(); renderHold(); if (lastData) showChartCall(lastData); }));
   // Free readers can tighten down to 80%; tighter than that is Pro, so the
   // handle stops there and the note points to Pro instead of jumping away.
+  // Liquid glass handle: it swells into clear glass while held (pointer
+  // events, since :active is unreliable on touch screens).
+  { const box = $('accSlider'), up = () => box.classList.remove('drag');
+    $('holdAcc').addEventListener('pointerdown', () => box.classList.add('drag'));
+    ['pointerup', 'pointercancel', 'blur'].forEach(ev => $('holdAcc').addEventListener(ev, up));
+    window.addEventListener('pointerup', up); }
   $('holdAcc').addEventListener('input', () => {
     let L = 95 - 5 * Math.max(0, Math.min(9, Math.round(+$('holdAcc').value)));
     const pro = holdData && holdData.hold && holdData.hold.pro;
