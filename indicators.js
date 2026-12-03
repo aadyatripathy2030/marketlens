@@ -1084,6 +1084,12 @@ function landingWindow(sorted, low, high, maxW) {
 // "Choose how accurate it is" (Dec 2 2026): one range per level, each the
 // narrowest window holding that share of the outcomes. 80 is the tested 80%
 // range itself; the rest come from the same stretched outcome shape.
+const LAND_EDGE = 0.99;
+// Extra room per level so each leaning range holds what it says, fit on
+// 2006-2015 only. Down ranges need more: stocks drift up over time, and
+// their falls are sharper than their rises.
+const LEAN_UP = { 75: 0.01, 80: 0.015, 85: 0.02, 90: 0.02, 95: 0.015 };
+const LEAN_DN = { 50: 0.03, 55: 0.03, 60: 0.03, 65: 0.025, 70: 0.02, 75: 0.02, 80: 0.01, 85: 0.01, 90: 0.005, 95: 0.005 };
 const LAND_LEVELS = [50, 55, 60, 65, 70, 75, 80, 85, 90, 95], LAND_TAIL = { 85: 1.02, 90: 1.04, 95: 1.05 };
 function landingLevels(sorted, low, high) {
   if (!sorted || !(low > 0) || !(high > low)) return null;
@@ -1102,6 +1108,17 @@ function landingLevels(sorted, low, high) {
     const t = LAND_TAIL[L];
     if (t) { const m = Math.sqrt(lo * hi), r = Math.pow(hi / lo, t / 2); lo = m / r; hi = m * r; }
     out[L] = { low: lo, high: hi };
+  }
+  // Leaning ranges (Dec 3 2026): the same outcomes, but the window is slid
+  // so one end sits near today's price and the other reaches into the far
+  // tail. "up" is for a buyer, "down" for a short seller. Each still holds
+  // the stated share of outcomes; it says nothing about which way is likelier.
+  const qp = (f) => px[Math.min(P - 1, Math.max(0, Math.round(f * (P - 1))))];
+  const T = LAND_EDGE;
+  for (const L of LAND_LEVELS) {
+    const f = L / 100;
+    out[L].upLow = qp(T - f - (LEAN_UP[L] || 0)); out[L].upHigh = qp(T);
+    out[L].dnLow = qp(1 - T); out[L].dnHigh = qp(1 - T + f + (LEAN_DN[L] || 0));
   }
   return out;
 }
@@ -1153,7 +1170,7 @@ function tradeLevels(candles, direction, atrMult = 1.5) {
   };
 }
 
-module.exports = { harSeries, holdOdds, HOLD_MAX, landingSamples, landingWindow, landingLevels, LAND_LEVELS,
+module.exports = { harSeries, holdOdds, HOLD_MAX, landingSamples, landingWindow, landingLevels, LAND_LEVELS, LAND_EDGE,
   sma, rsi, linearForecast, computeSignal, demoCloses, demoCandles, analyze, verdict, STRAT, RISK,
   ema, macd, bollinger, atr, vwap, supportResistance, fibonacci, volatility, trendStrength,
   techReport, overallRating, forecastBands, tradeLevels, historicalEdge, edgeSignal, headlineCall, calibratedChance, stopTargetOdds, rangeAt, earningsMoves, EARN_C,

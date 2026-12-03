@@ -1238,7 +1238,8 @@ function landFromHold(h) {
   const r = h && Array.isArray(h.ranges) ? h.ranges.find(x => x && x.days === 5 && x.levels) : null;
   if (!r) return null;
   const L = [80, 70, 75, 65, 60, 55, 50].find(k => r.levels[k] && num(r.levels[k].low) != null && num(r.levels[k].high) != null);
-  return L ? { pct: L, low: num(r.levels[L].low), high: num(r.levels[L].high) } : null;
+  const x = r.levels[L], up = x && num(x.upLow) != null && num(x.upHigh) != null;
+  return L ? { pct: L, low: num(up ? x.upLow : x.low), high: num(up ? x.upHigh : x.high) } : null;
 }
 function weekRange(p) {
   if (p.land) return p.land;

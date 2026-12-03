@@ -2822,3 +2822,4 @@ html.adv-off .adv { display: none !important; }
 .hold-acc-note.flash { color: var(--text); transition: color .2s; }
 .acc-out { white-space: nowrap; font-size: 20px; }
 @media (max-width: 480px) { .acc-out { font-size: 17px; } }
+.hold-lean { margin: -4px 0 12px; font-size: 13px; color: var(--muted); }

@@ -338,6 +338,10 @@
   let holdSide = 'long', holdN = 5, holdData = null, holdAcc = 0;
   // The accuracy actually used: the one chosen if this reader can see it,
   // otherwise 8 in 10 for Pro and 7 in 10 for everyone else.
+  // The range leans toward the reader's side (Dec 3 2026): for a buyer one
+  // end sits near today's price and the other reaches up; for a short seller
+  // it mirrors. Same tested chance either way (see LEAN_UP / LEAN_DN).
+  const leanOf = (x, side) => x && x.upLow != null ? (side === 'short' ? { low: x.dnLow, high: x.dnHigh } : { low: x.upLow, high: x.upHigh }) : x;
   const accFor = (r, pro) => { const ok = (L) => r && r.levels && r.levels[L]; return ok(holdAcc) ? holdAcc : ok(80) ? 80 : ok(70) ? 70 : [75, 65, 60, 55, 50].find(ok) || null; };
   try { const v = JSON.parse(localStorage.getItem('cg_hold') || 'null'); if (v) { if (v.side === 'short') holdSide = 'short'; if (v.acc >= 50 && v.acc <= 95 && v.acc % 5 === 0) holdAcc = v.acc; if (v.n >= 2 && v.n <= 20) holdN = HOLD_CHOICES.reduce((a, c) => Math.abs(c - v.n) < Math.abs(a - v.n) ? c : a, 5); } } catch (e) {}
   const saveHold = () => { try { localStorage.setItem('cg_hold', JSON.stringify({ side: holdSide, n: holdN, acc: holdAcc })); } catch (e) {} };
@@ -353,7 +357,7 @@
     card.querySelectorAll('.seg-btn').forEach(b => { const on = b.dataset.side === holdSide; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     const ccy = holdData.currency || '', f = (v) => (+v).toFixed(2), N = holdN, long = holdSide === 'long';
     const pc = (a, b) => { const x = (b / a - 1) * 100; return (x >= 0 ? '+' : '') + x.toFixed(1) + '%'; };
-    const exitDay = H.dates[N - 1], rg = H.ranges.find(r => r.days === N), acc = accFor(rg), lv = acc && rg.levels[acc];
+    const exitDay = H.dates[N - 1], rg = H.ranges.find(r => r.days === N), acc = accFor(rg), lv = acc && leanOf(rg.levels[acc], holdSide);
     // Slider steps 0..9 run from the widest range (95%) to the tightest (50%).
     { const el = $('holdAcc'), step = (95 - acc) / 5, pos = (k) => k / 9 * 100;
       el.value = step; $('holdAccOut').textContent = acc + '% chance';
@@ -369,7 +373,8 @@
     const stat = (label, val, sub, cls) => `<div class="hold-stat ${cls || ''}"><div class="hold-stat-l">${label}</div><div class="hold-stat-v">${val}</div>${sub ? `<div class="hold-stat-s">${sub}</div>` : ''}</div>`;
     $('holdBody').innerHTML =
       `<div class="hold-exit"><span class="hold-exit-l">${long ? 'Sell by the close on' : 'Buy back by the close on'}</span><span class="hold-exit-d">${esc(fmtDayLong(exitDay))}</span><span class="hold-exit-s">${N} trading days after ${esc(fmtDayShort(H.asOf))}, skipping weekends and market holidays</span></div>`
-      + (lv ? `<p class="hold-range">By then the price will likely be between <b>${f(lv.low)}</b> and <b>${f(lv.high)}</b> ${esc(ccy)} <span class="muted">(${pc(side.entry, lv.low)} to ${pc(side.entry, lv.high)}, ${acc}% chance)</span>.</p>` : '')
+      + (lv ? `<p class="hold-range">By then the price will likely be between <b>${f(lv.low)}</b> and <b>${f(lv.high)}</b> ${esc(ccy)} <span class="muted">(${pc(side.entry, lv.low)} to ${pc(side.entry, lv.high)}, ${acc}% chance)</span>.</p>`
+          + `<p class="hold-lean">${long ? `The rest of the time it most likely ends below ${f(lv.low)}.` : `The rest of the time it most likely ends above ${f(lv.high)}.`} The range is set for your side; it does not say which way the price will go.</p>` : '')
       + (earnIn ? `<p class="hold-earn"><b>Earnings inside your hold:</b> ${esc(fmtDayShort(e.next))}. Stocks can jump on a release, so the range above is drawn wider for it.</p>` : '')
       + `<div class="hold-grid">`
       + stat(`Stop · ${f(side.stop)}`, `${stop1}%`, `chance it is hit first (${pc(side.entry, side.stop)})`, 'bad')
@@ -388,7 +393,7 @@
     if (!pro && L < 80) { L = 80; $('holdAccNote').classList.add('flash'); setTimeout(() => $('holdAccNote').classList.remove('flash'), 900); }
     holdAcc = L; saveHold(); renderHold(); if (lastData) showChartCall(lastData);
   });
-  $('holdSide').querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => { holdSide = b.dataset.side === 'short' ? 'short' : 'long'; saveHold(); renderHold(); }));
+  $('holdSide').querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => { holdSide = b.dataset.side === 'short' ? 'short' : 'long'; saveHold(); renderHold(); if (lastData) showChartCall(lastData); }));
 
   function renderLevels(d) {
     const L = d && d.levels;
@@ -2167,7 +2172,7 @@
     // the chart is drawing. No up/down call (Dec 2 2026).
     const L = lastData.levels, H = lastData.hold, f = (v) => (+v).toFixed(2);
     const r5 = H && H.ranges && H.ranges.find(x => x.days === 5 && x.levels), a5 = accFor(r5);
-    const rg = a5 ? r5.levels[a5] : null;
+    const rg = a5 ? leanOf(r5.levels[a5], 'long') : null;
     if (lastData.locked || !rg) { $('homeCall').classList.add('hidden'); return; }
     $('homeCallV').textContent = `${f(rg.low)} to ${f(rg.high)}`;
     $('homeCallV').className = 'home-call-v neutral';
@@ -2280,7 +2285,7 @@
   function landingFor(d) {
     if (!d) return null;
     const H = d.hold, f = (v) => (+v).toFixed(2);
-    const r = H && H.ranges && H.ranges.find(x => x.days === holdN && x.levels), acc = accFor(r), x = acc && r.levels[acc];
+    const r = H && H.ranges && H.ranges.find(x => x.days === holdN && x.levels), acc = accFor(r), x = acc && leanOf(r.levels[acc], holdSide);
     if (x) return { k: `Likely by ${fmtDayLong(H.dates[holdN - 1])}`, v: `${f(x.low)} to ${f(x.high)}`, m: `${acc}% chance it closes in this range, ${holdN} trading days out` };
     const b = (d.bands || []).find(x => x.days === 5 || x.days === 7);
     if (b) return { k: 'Likely in 1 week', v: `${f(b.low)} to ${f(b.high)}`, m: '80% chance it closes in this range' };
