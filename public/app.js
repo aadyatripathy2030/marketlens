@@ -4043,30 +4043,25 @@
     $('homeEndCta').textContent = signedIn ? 'Analyze a stock' : 'Get a free reading';
   }
   if ($('homeEndCta')) $('homeEndCta').addEventListener('click', () => currentUser ? showView('analyze') : openAuth('signup'));
+  let proPeriod = '';
   function renderPricing() {
     const paused = !!(currentUser && currentUser.pause_from && Date.now() >= currentUser.pause_from && (!currentUser.pause_until || Date.now() < currentUser.pause_until));
     const pro = !!(currentUser && (currentUser.plan === 'pro' || paused));
     const li = (arr) => arr.map(([t, on]) => `<li class="${on ? '' : 'off'}">${esc(t)}</li>`).join('');
     const aiN = limits.aiPerDay || AI_FALLBACK_N;
     const freeList = [
-      ['Full charts, every indicator, stocks and crypto', 1],
-      ['Free account: email and password', 1],
-      [launch.free ? `Stop-loss and take-profit levels (one from ${launchDateAfter()})` : 'Stop-loss and one take-profit level', 1],
-      ['The score and the measured base rate', 1],
-      // During the launch period these rows described the limits that start
-      // later, which read as if they were already in force.
-      [launch.free
-        ? `Written reports, no daily limit (${AI_FALLBACK_N} a day from ${launchDateAfter()})`
-        : `${aiN} written reports a day, then the rule-based read`, 1],
-      [launch.free
-        ? `Watchlist and price alerts, no limit (capped from ${launchDateAfter()})`
-        : `Watchlist up to ${limits.watchMax || 10}, ${limits.alertMax || 3} price alerts`, 1],
-      ['Every lesson', 1],
-      ['Price ranges, each with its chance', 1],
-      ['Tighter price ranges (Pro)', 0],
-      // Open right now, but saying so without saying they change would be the
-      // kind of small dishonesty people notice on the day it changes.
-      ['Screener and side-by-side compare' + (launch.free ? ` (Pro from ${launchDateAfter()})` : ''), launch.free ? 1 : 0],
+      ['Charts and every indicator', 1],
+      ['Stop loss and take profit', 1],
+      ['Price ranges from 80% to 95%', 1],
+      [launch.free ? 'Written reports' : `${aiN} written reports a day`, 1],
+      [`Watchlist and ${limits.alertMax || 3} price alerts`, 1],
+      ['Every lesson and Practice', 1],
+    ];
+    const proList = [
+      ['Tighter price ranges, down to 50%', 1],
+      ['Unlimited written reports', 1],
+      ['Screener and compare', 1],
+      ['More take-profit levels', 1],
     ];
     const periods = [['weekly', 'Weekly'], ['monthly', 'Monthly'], ['yearly', 'Yearly']].filter(([k]) => billingPlans && billingPlans[k]);
     // Cheapest per month gets the tag, computed rather than hardcoded.
@@ -4086,26 +4081,23 @@
         + (currentUser.hasSub ? `<button class="btn btn-ghost btn-block plan-cancel" id="cancelNow">Cancel subscription</button>` : '')
         + `</div>`;
     } else if (periods.length) {
-      proCards = periods.map(([k, label]) => {
-        const p = billingPlans[k];
-        const amount = (p && p.amount != null) ? money(p.amount, p.currency) : 'Pro';
-        const word = (p && p.amount != null) ? (INTERVAL_WORD[p.interval] || '') : 'billed via Stripe';
-        const pm = (p && p.amount != null) ? perMonth(p) : null;
-        // A monthly plan would repeat itself, so it gets no per-month line.
-        const sub = (pm != null && !(p.interval === 'month' && (p.intervalCount || 1) === 1))
-          ? `${esc(money(Math.round(pm), p.currency))} per month` : '';
-        const isBest = pm != null && best != null && pm <= best + 0.5 && priced.length > 1;
-        const trial = trialDays > 0
-          ? `<div class="period-trial">${trialDays} days free${trialFirstOnly ? ' on your first subscription' : ''}, then ${esc(amount)} ${esc(word)}</div>` : '';
-        return `<div class="plan-card pro period"><div class="plan-name">Pro · ${esc(label)}</div>`
-          + `<div class="plan-price">${esc(amount)}<small>${esc(word)}</small></div>`
-          + trial
-          + `<div class="period-sub">${sub}</div>`
-          + `<div class="period-tag">${isBest ? '<span class="pb-best">best value</span>' : ''}</div>`
-          + `<button class="btn btn-ai btn-block plan-btn" data-plan="${k}">`
-          + `${trialDays > 0 ? `Start ${trialDays}-day free trial` : currentUser ? 'Subscribe' : 'Sign in to subscribe'}</button>`
-          + `<p class="plan-refund">${trialDays > 0 ? 'We email you before the trial ends. ' : ''}Cancel in one tap from this page. Full refund within 14 days of any charge, no questions asked. <a href="/refunds">Refund terms</a></p></div>`;
-      }).join('');
+      // One Pro card (Dec 3 2026); the billing period is a switch on it.
+      if (!periods.some(([k]) => k === proPeriod)) proPeriod = (periods.find(([k]) => k === 'yearly') || periods[0])[0];
+      const p = billingPlans[proPeriod];
+      const amount = (p && p.amount != null) ? money(p.amount, p.currency) : 'Pro';
+      const word = (p && p.amount != null) ? (INTERVAL_WORD[p.interval] || '') : 'billed via Stripe';
+      const pm = (p && p.amount != null) ? perMonth(p) : null;
+      const sub = (pm != null && !(p.interval === 'month' && (p.intervalCount || 1) === 1)) ? `${esc(money(Math.round(pm), p.currency))} per month` : '';
+      const bestK = priced.length > 1 ? periods.find(([k]) => billingPlans[k] && billingPlans[k].amount != null && perMonth(billingPlans[k]) <= best + 0.5) : null;
+      const sw = periods.length > 1 ? `<div class="seg plan-seg" role="group" aria-label="Billing period">` + periods.map(([k, label]) =>
+        `<button type="button" class="seg-btn${k === proPeriod ? ' active' : ''}" data-period="${k}" aria-pressed="${k === proPeriod}">${esc(label)}${bestK && bestK[0] === k ? ' <span class="pb-best">best value</span>' : ''}</button>`).join('') + `</div>` : '';
+      const trial = trialDays > 0 ? `<div class="period-trial">${trialDays} days free${trialFirstOnly ? ' on your first subscription' : ''}, then ${esc(amount)} ${esc(word)}</div>` : '';
+      proCards = `<div class="plan-card pro period"><div class="plan-name">Pro</div>` + sw
+        + `<div class="plan-price">${esc(amount)}<small>${esc(word)}</small></div>`
+        + `<div class="period-sub">${sub}</div>` + trial
+        + `<div class="plan-plus">Everything in Free, plus:</div><ul class="plan-list">${li(proList)}</ul>`
+        + `<button class="btn btn-ai btn-block plan-btn" data-plan="${proPeriod}">${trialDays > 0 ? `Start ${trialDays}-day free trial` : currentUser ? 'Subscribe' : 'Sign in to subscribe'}</button>`
+        + `<p class="plan-refund">Full refund within 14 days of any charge. <a href="/refunds">Refund terms</a></p></div>`;
     } else {
       proCards = `<div class="plan-card pro period"><div class="plan-name">Pro</div>`
         + `<div class="plan-price">Pro <small>billed via Stripe</small></div>`
@@ -4115,12 +4107,8 @@
     // During the launch period the page has to be explicit: everything below
     // is open to everyone right now, and exactly what changes, and when.
     $('pricingLead').innerHTML = launch.free
-      ? `<strong>Everything is free for everyone through ${esc(launchDate())}.</strong> `
-        + `Every feature listed below is open on a free account until then, with no subscription and no daily limits. `
-        + `From ${esc(launchDateAfter())}, unlimited written reports, tighter price ranges, the screener, `
-        + `side-by-side compare and extra take-profit levels become part of Pro. The chart, every indicator, the `
-        + `stop-loss and take-profit levels and the measured base rate stay free after that date too.`
-      : PRICING_LEAD_AFTER;
+      ? `<strong>Everything is free through ${esc(launchDate())}.</strong>`
+      : '';
     $('pricingBody').innerHTML = freeCard + proCards;
     // Two cards (a Pro subscriber, or billing not configured) should not sit in
     // a four-column grid leaving two empty tracks.
@@ -4129,6 +4117,7 @@
     if ($('cancelNow')) $('cancelNow').addEventListener('click', e => cancelNow(e.currentTarget, paused));
     if ($('subManage') && !pro) $('subManage').remove();
     // Signed out, the same button opens the sign-in modal rather than checkout.
+    $('pricingBody').querySelectorAll('.plan-seg .seg-btn').forEach(b => b.addEventListener('click', () => { proPeriod = b.dataset.period; renderPricing(); }));
     $('pricingBody').querySelectorAll('.plan-btn').forEach(b => b.addEventListener('click',
       () => { if (currentUser) return startCheckout(b.dataset.plan, b); rememberPlan(b.dataset.plan); openAuth('signup'); }));
   }
@@ -4730,10 +4719,8 @@
     $('learnHost').innerHTML = `<div class="learn-tabs">${tabs}</div>`
       + `<div class="learn-grid">` + shown.map(l =>
       `<a class="learn-card" href="/learn/${encodeURIComponent(l.id)}" data-id="${l.id}">`
-      + `<div class="learn-card-top"><div class="learn-title">${esc(l.title)}</div>`
-      + `<span class="applies applies-${esc(l.applies)}">${esc(APPLIES_LABEL[l.applies] || '')}</span></div>`
-      + `<div class="learn-meta">${esc(l.level)} · ${l.minutes} min · ${l.quiz.length} Q</div>`
-      + `<p class="learn-desc">${esc(l.intro)}</p></a>`).join('') + `</div>`;
+      + `<div class="learn-title">${esc(l.title)}</div>`
+      + `<div class="learn-meta">${esc(l.level)} · ${l.minutes} min</div></a>`).join('') + `</div>`;
     $('learnHost').querySelectorAll('.learn-tab').forEach(b => b.addEventListener('click', () => {
       learnFilter = b.dataset.f;
       try { localStorage.setItem('chartgauge_learn_filter', learnFilter); } catch (e) {}

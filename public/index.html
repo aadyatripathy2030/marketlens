@@ -618,10 +618,10 @@
 
   <!-- PRICING -->
   <section class="view hidden" id="view-pricing">
-    <h1 class="view-h">Plans and billing</h1>
+    <h1 class="view-h">Pricing</h1>
     <p class="learn-lead" id="pricingLead">Every chart comes with a stop, a target and the reason, in plain English. The chart is open to anyone; every indicator, the stop-loss and take-profit levels and the measured base rate are free with an account. Pro starts with a written report on every call, so you understand the reasoning behind it, not just the levels. It also adds tighter price ranges, the screener and side-by-side compare, and more take-profit levels.</p>
     <div class="pricing" id="pricingBody"></div>
-    <p class="plan-renew">Pro renews automatically at the price shown, at the end of each period, until you cancel. Cancel any time with <strong>Manage subscription</strong> on this page; canceling stops all future charges. See <a href="/refunds">Refunds and Cancellation</a>.</p>
+    <p class="plan-renew">Pro renews automatically at the price shown until you cancel. Cancel any time on this page. <a href="/refunds">Refunds and cancellation</a></p>
   </section>
 
 
@@ -646,61 +646,29 @@
   <section class="view hidden" id="view-practice">
     <div class="prac-head">
       <div>
-        <div class="view-h" style="margin-bottom:4px">Practice</div>
-        <p class="muted" style="margin:0;max-width:56ch;font-size:14.5px">
-          Pretend money, real prices. Practice position sizing against limits you set.
-          Nothing here touches a broker.
-        </p>
+        <h1 class="view-h" style="margin-bottom:4px">Practice</h1>
       </div>
-      <span class="prac-tag">Simulated</span>
+      <span class="prac-tag">Paper money</span>
     </div>
 
     <div id="paperSkel" class="hidden" aria-hidden="true"><div class="quote-grid"><div class="skel skel-card"></div><div class="skel skel-card"></div><div class="skel skel-card"></div><div class="skel skel-card"></div></div><div class="skel skel-block"></div></div>
     <div id="paperSetup" class="hidden">
       <div class="setup-wrap">
         <div class="prac-setup">
-          <h3>Choose a starting balance</h3>
-          <p class="muted">You can reset and pick a different one whenever you like.</p>
+          <h3>Starting balance</h3>
           <div class="amt-row">
             <span class="amt-cur">$</span>
             <input id="paperStart" type="number" min="100" max="10000000" step="100" value="10000" inputmode="decimal" />
           </div>
           <div class="amt-presets" role="group" aria-label="Preset balances">
-            <button type="button" class="paper-preset" data-amt="1000"><b>$1k</b><span>starter</span></button>
-            <button type="button" class="paper-preset" data-amt="10000"><b>$10k</b><span>common</span></button>
-            <button type="button" class="paper-preset" data-amt="25000"><b>$25k</b><span>roomy</span></button>
-            <button type="button" class="paper-preset" data-amt="100000"><b>$100k</b><span>no limits</span></button>
+            <button type="button" class="paper-preset" data-amt="1000"><b>$1k</b></button>
+            <button type="button" class="paper-preset" data-amt="10000"><b>$10k</b></button>
+            <button type="button" class="paper-preset" data-amt="25000"><b>$25k</b></button>
+            <button type="button" class="paper-preset" data-amt="100000"><b>$100k</b></button>
           </div>
-          <button type="button" class="btn btn-primary wide" id="paperOpen">Start practicing</button>
-          <p class="setup-fine">No card, no broker, no real money. Reset it whenever you like.</p>
+          <button type="button" class="btn btn-primary wide" id="paperOpen">Start</button>
         </div>
 
-        <ul class="setup-points">
-          <li>
-            <span class="sp-ico" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                <path d="M3 17l5-5 4 3 6-7"/><path d="M14 8h5v5"/>
-              </svg>
-            </span>
-            <div><b>Real prices</b><span>Orders fill at the live quote, so the arithmetic is honest even though the money is not.</span></div>
-          </li>
-          <li>
-            <span class="sp-ico" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                <rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10h8M8 14h5"/>
-              </svg>
-            </span>
-            <div><b>Candlestick charts</b><span>Daily bars with your entry marked, and the newest candle moving with the price.</span></div>
-          </li>
-          <li>
-            <span class="sp-ico" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                <path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M12 8v5"/>
-              </svg>
-            </span>
-            <div><b>Your own risk limits</b><span>Set how much may sit in one position, and see your account measured against it.</span></div>
-          </li>
-        </ul>
       </div>
     </div>
 
@@ -733,8 +701,6 @@
               <span class="live-dot" id="cLive" hidden title="Updating while this page is open"></span>
             </div>
           </div>
-          <!-- The real chart is moved in here. One renderer, so every layer,
-               color and interaction the analyze page has works here too. -->
           <div id="chartSlotPractice"></div>
         </div>
 
@@ -787,9 +753,6 @@
               <input id="rMaxPos" type="range" min="1" max="100" value="20" />
               <label class="tk-lbl" for="rPerTrade">Risk per trade: <b id="rPerTradeV">2%</b></label>
               <input id="rPerTrade" type="range" min="1" max="25" value="2" />
-              <p class="muted" style="font-size:12.5px;margin:8px 0 0">
-                You set these limits. The meter measures against them but never blocks a trade.
-              </p>
             </details>
           </div>
         </div>
@@ -803,7 +766,6 @@
 
       <div class="row" style="margin-top:22px;gap:10px;align-items:center;flex-wrap:wrap">
         <button type="button" class="btn btn-ghost" id="paperReset">Reset the account</button>
-        <span class="muted" style="font-size:13px">Clears every position and fill, then lets you pick a new balance.</span>
       </div>
     </div>
   </section>
@@ -844,7 +806,6 @@
   <!-- LEARN -->
   <section class="view hidden" id="view-learn">
     <h1 class="view-h">Learn</h1>
-    <p class="learn-lead">Free lessons in plain English, each with a quick quiz. Tap any lesson to start.</p>
     <div id="learnHost"></div>
   </section>
 

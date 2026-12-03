@@ -2960,3 +2960,21 @@ html:not(.loaded) .bg-blobs i { animation-play-state: paused; }
 #view-analyze .controls { max-width: 960px; margin-left: auto; margin-right: auto; }
 #view-analyze #risk, #view-analyze #bandsCard .compare-note, #view-analyze .conf-tag { display: none !important; }
 body[data-view="analyze"] .disclaimer { display: none; }
+
+/* ==== Simple Practice, Learn and Pricing (Dec 3 2026) ==== */
+#view-learn .learn-card { padding: 18px 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-height: 108px; }
+#view-learn .learn-meta { margin-top: 0; }
+#view-learn .learn-grid, #view-learn .learn-list { gap: 12px; }
+#view-pricing .learn-lead:empty { display: none; }
+#view-pricing .pricing { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; max-width: 820px; }
+#view-pricing .plan-seg { margin: 12px 0 4px; }
+#view-pricing .plan-seg .seg-btn { font-size: 13px; }
+#view-pricing .plan-seg .pb-best { font-size: 11px; color: var(--good); margin-left: 4px; }
+#view-pricing .plan-plus { font-size: 13px; color: var(--muted); margin: 16px 0 6px; }
+#view-pricing .plan-card.pro .plan-btn { margin-top: 18px; }
+#view-pricing .plan-refund { font-size: 12px; color: var(--muted); margin-top: 10px; }
+#view-pricing .plan-renew { font-size: 12px; color: var(--muted); }
+#view-practice .pstat-note { display: none; }
+#view-practice .setup-wrap { display: block; max-width: 440px; }
+#view-practice .paper-preset { padding: 10px 0; }
+@media (max-width: 700px) { #view-pricing .pricing { grid-template-columns: minmax(0, 1fr) !important; } }
