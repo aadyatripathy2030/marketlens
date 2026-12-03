@@ -2113,8 +2113,11 @@
       // The server just extended the streak; pick the new number up so the
       // badge moves on the visit that earned it, not the next page load.
       if (!d.locked) refreshStreak();
-      $('modeTag').textContent = d.source === 'live' ? 'Live prices' : 'Demo data';
-      $('modeTag').classList.toggle('demo', d.source !== 'live');
+      $('modeTag').textContent = d.source !== 'live' ? 'Demo data' : d.staleAt ? 'Delayed prices' : 'Live prices';
+      // Saved prices served while the data provider is out (Dec 3 2026).
+      { const sn = $('staleNote'); if (sn) { sn.classList.toggle('hidden', !d.staleAt);
+        if (d.staleAt) sn.textContent = `Prices as of ${new Date(d.staleAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. Live prices are paused for now.`; } }
+      $('modeTag').classList.toggle('demo', d.source !== 'live' || !!d.staleAt);
       $('symName').textContent = d.symbol + (d.name && d.name !== d.symbol ? ' · ' + d.name : '');
       updateWatchBtn(d.symbol);
       $('price').textContent = d.latest.toFixed(2) + ' ' + d.currency;

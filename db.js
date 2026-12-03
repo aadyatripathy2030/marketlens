@@ -2,6 +2,7 @@
 // Uses Postgres when DATABASE_URL is set (persistent), else an in-memory store
 // (works for a demo but resets on restart — fine until a real DB is attached).
 const crypto = require('crypto');
+const zlib = require('zlib');
 
 const DATABASE_URL = (process.env.DATABASE_URL || '').trim();
 const DAY = 86400000;
@@ -96,6 +97,9 @@ async function init() {
       // Small named values the server must remember across restarts, such as
       // which month the automatic payout run last covered.
       await pool.query('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT, updated BIGINT NOT NULL)');
+      // Price series fetched from the market-data provider, gzipped (Dec 3
+      // 2026). Kept so a restart does not have to buy them again.
+      await pool.query('CREATE TABLE IF NOT EXISTS price_cache (key TEXT PRIMARY KEY, at BIGINT NOT NULL, body BYTEA NOT NULL)');
       // When a referred account first paid: the commission window runs from it.
       await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS first_paid BIGINT');
       // Stripe Connect, for affiliates who set up payouts on Stripe's page:
@@ -993,6 +997,26 @@ async function ledgerRows(uid, limit) {
   return mem.ledger.filter(x => x.aff_uid === uid).sort((a, b) => b.ts - a.ts).slice(0, limit).map(({ kind, amount, currency, note, ts }) => ({ kind, amount, currency, note, ts }));
 }
 
+// ---- Saved price series (Dec 3 2026) ----
+// Postgres only: in memory mode the server's own cache already does this,
+// and a restart clears both anyway.
+async function priceGet(key) {
+  if (mode !== 'postgres') return null;
+  const r = await pool.query('SELECT at, body FROM price_cache WHERE key=$1', [key]);
+  if (!r.rows[0]) return null;
+  return { at: Number(r.rows[0].at), value: JSON.parse(zlib.gunzipSync(r.rows[0].body).toString('utf8')) };
+}
+async function pricePut(key, value, at) {
+  if (mode !== 'postgres') return;
+  const body = zlib.gzipSync(Buffer.from(JSON.stringify(value)));
+  await pool.query('INSERT INTO price_cache (key, at, body) VALUES ($1,$2,$3) ON CONFLICT (key) DO UPDATE SET at=EXCLUDED.at, body=EXCLUDED.body', [key, at || Date.now(), body]);
+}
+async function pricePrune(maxAgeMs) {
+  if (mode !== 'postgres') return 0;
+  const r = await pool.query('DELETE FROM price_cache WHERE at < $1', [Date.now() - maxAgeMs]);
+  return r.rowCount || 0;
+}
+
 // Named values; JSON in, JSON out. Missing keys read as null.
 async function getSetting(key) {
   if (mode === 'postgres') { const r = await pool.query('SELECT value FROM settings WHERE key=$1', [key]); return r.rows[0] ? JSON.parse(r.rows[0].value) : null; }
@@ -1457,7 +1481,7 @@ module.exports = {
   makeAffiliate, dropAffiliate, getUserByAffiliateCode, setReferrer, countReferrals,
   affiliateInfo, listAffiliates, getPayout, savePayout, payoutSummary,
   confirmAdult, findByStripeCustomer, setFirstPaid, addLedger, ledgerByRef, ledgerGroupSum, ledgerTotals, ledgerRows,
-  setConnectAccount, setConnectStatus, getSetting, setSetting,
+  setConnectAccount, setConnectStatus, getSetting, setSetting, priceGet, pricePut, pricePrune,
   createLoginCode, getLoginCode, checkLoginCode, deleteLoginCode,
   getStreak, saveStreak,
   getRisk, saveRisk, RISK_DEFAULTS,

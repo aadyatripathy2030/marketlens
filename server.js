@@ -416,10 +416,34 @@ async function vixFor(prices) {
 }
 
 // ---- Market data ----
+// Every series bought from the provider is also saved in the database
+// (Dec 3 2026). After a restart, or once the hour-long memory cache lets it
+// go, a series still within its freshness window comes from there instead of
+// costing another credit. If the provider refuses (the day's credits are
+// gone, or it is down), the last saved series is served marked with staleAt,
+// the time it was fetched, and the page says how old the prices are; it is
+// never passed off as live.
 async function fetchLive(symbol, interval, sizeOverride) {
   const size0 = sizeOverride || OUTPUTSIZE[interval] || 1300;
-  return cached(`bars:${symbol}:${interval}:${size0}`, barsTtl(interval),
-    () => fetchLiveUncached(symbol, interval, sizeOverride));
+  const key = `bars:${symbol}:${interval}:${size0}`, ttl = barsTtl(interval);
+  return cached(key, ttl, async () => {
+    const saved = await db.priceGet(key).catch(() => null);
+    if (saved && Date.now() - saved.at < ttl) return saved.value;
+    const stale = () => Object.assign({}, saved.value, { staleAt: saved.at });
+    if (saved && dailyQuotaOut()) return stale();
+    try {
+      const v = await fetchLiveUncached(symbol, interval, sizeOverride);
+      db.pricePut(key, v).catch(e => logError(e));
+      return v;
+    } catch (e) {
+      const kind = classifyDataError(e);
+      if (saved && kind !== 'not_found' && kind !== 'auth') {
+        if (kind === 'quota_daily') markDailyQuotaOut(e.message);
+        return stale();
+      }
+      throw e;
+    }
+  });
 }
 async function fetchLiveUncached(symbol, interval, sizeOverride) {
   // Twelve Data: /time_series?symbol=AAPL&interval=1day&outputsize=N&apikey=KEY
@@ -679,7 +703,7 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
   const last = closes[closes.length - 1];
   const prev = closes[closes.length - 2] || last;
   const head = {
-    symbol, name: data.name, currency: data.currency, source, note, interval,
+    symbol, name: data.name, currency: data.currency, source, note, interval, staleAt: data.staleAt || 0,
     strategy, direction, prices: data.prices,
     latest: last, change: last - prev, changePct: prev ? ((last - prev) / prev) * 100 : 0,
   };
@@ -5865,6 +5889,9 @@ db.init().then(async (storeMode) => {
     startStreakMail();
     startAccuracyLoop();
     if (process.env.VIX_OFF !== '1') loadVix();
+    // Saved price series older than two weeks are dropped, once a day.
+    const prunePrices = () => db.pricePrune(14 * 86400e3).catch(e => logError(e));
+    setTimeout(prunePrices, 5 * 60e3).unref(); setInterval(prunePrices, 86400e3).unref();
     // Keep-alive (Dec 3 2026). Render's free plan puts the service to sleep
     // after 15 minutes with no incoming requests, and the next visitor waits
     // about 15 seconds for it to wake. While running, the server calls its own
