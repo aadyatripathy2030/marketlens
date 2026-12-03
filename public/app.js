@@ -360,10 +360,10 @@
     const exitDay = H.dates[N - 1], rg = H.ranges.find(r => r.days === N), acc = accFor(rg), lv = acc && leanOf(rg.levels[acc], holdSide);
     // Slider steps 0..9 run from the widest range (95%) to the tightest (50%).
     { const el = $('holdAcc'), step = (95 - acc) / 5, pos = (k) => k / 9 * 100;
-      el.value = step; $('holdAccOut').textContent = acc + '% chance';
+      el.value = step; $('holdAccOut').innerHTML = lv ? `${!ccy || ccy === 'USD' ? '$' : ''}${(lv.high - lv.low).toFixed(2)}${ccy && ccy !== 'USD' ? ' ' + esc(ccy) : ''} range <span class="acc-pct">${acc}% chance</span>` : `${acc}% chance`;
       el.style.setProperty('--fill', pos(step) + '%'); el.style.setProperty('--lock', H.pro ? '100%' : pos(3.5) + '%');
       el.classList.toggle('free', !H.pro); $('accProMark').hidden = !!H.pro;
-      $('holdAccNote').innerHTML = H.pro ? 'The tighter the range, the lower the chance the price lands in it.' : 'The tighter the range, the lower the chance the price lands in it. Ranges tighter than 80% are part of <a href="/pricing" data-view="pricing">Pro</a>.'; }
+      $('holdAccNote').innerHTML = H.pro ? 'The tighter the range, the lower the chance the price lands in it.' : 'The tighter the range, the lower the chance the price lands in it. Tighter ranges are part of <a href="/pricing" data-view="pricing">Pro</a>.'; }
     const t = side.targets, k = N - 1;
     const hit1 = side.hitBy[0][k], stop1 = side.stopBy[0][k], neither = Math.max(0, 100 - hit1 - stop1);
     const hit2 = side.hitBy[1] ? side.hitBy[1][k] : null;
@@ -3947,7 +3947,7 @@
   // What the daily allowance becomes once the launch period ends. The server
   // reports null while everything is open, so this cannot be read from limits.
   const AI_FALLBACK_N = 3;
-  const PRICING_LEAD_AFTER = 'Every chart comes with a stop, a target and the reason, in plain English. The chart is open to anyone; every indicator, the stop-loss and take-profit levels and the measured base rate are free with an account. Pro starts with a written report on every call, so you understand the reasoning behind it, not just the levels. It also adds tighter price ranges (50% to 75% sure), the screener and side-by-side compare, and more take-profit levels.';
+  const PRICING_LEAD_AFTER = 'Every chart comes with a stop, a target and the reason, in plain English. The chart is open to anyone; every indicator, the stop-loss and take-profit levels and the measured base rate are free with an account. Pro starts with a written report on every call, so you understand the reasoning behind it, not just the levels. It also adds tighter price ranges, the screener and side-by-side compare, and more take-profit levels.';
   // The front page's two-plan summary: the allowance and the prices come
   // from the server, so the page never quotes a number Stripe disagrees with.
   function renderHomePlans() {
@@ -3990,8 +3990,8 @@
         ? `Watchlist and price alerts, no limit (capped from ${launchDateAfter()})`
         : `Watchlist up to ${limits.watchMax || 10}, ${limits.alertMax || 3} price alerts`, 1],
       ['Every lesson', 1],
-      ['Price ranges from 80% to 95% sure', 1],
-      ['Tighter price ranges, 50% to 75% sure (Pro)', 0],
+      ['Price ranges, each with its chance', 1],
+      ['Tighter price ranges (Pro)', 0],
       // Open right now, but saying so without saying they change would be the
       // kind of small dishonesty people notice on the day it changes.
       ['Screener and side-by-side compare' + (launch.free ? ` (Pro from ${launchDateAfter()})` : ''), launch.free ? 1 : 0],

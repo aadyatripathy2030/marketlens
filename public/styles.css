@@ -2823,3 +2823,5 @@ html.adv-off .adv { display: none !important; }
 .acc-out { white-space: nowrap; font-size: 20px; }
 @media (max-width: 480px) { .acc-out { font-size: 17px; } }
 .hold-lean { margin: -4px 0 12px; font-size: 13px; color: var(--muted); }
+.acc-pct { margin-left: 6px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.acc-top { flex-wrap: wrap; } @media (max-width: 480px) { .acc-pct { font-size: 13px; } }

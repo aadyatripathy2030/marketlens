@@ -5489,7 +5489,7 @@ function pricingHtml(b) {
   const per = (o) => o && o.amount != null ? `${money(o.amount, o.currency)} ${o.intervalCount > 1 ? 'every ' + o.intervalCount + ' ' + o.interval + 's' : 'per ' + o.interval}` : null;
   const prices = ['weekly', 'monthly', 'yearly'].map(k => per(b && b[k])).filter(Boolean);
   return `<div class="plan-card"><div class="plan-price">Free</div><p>The chart, all 13 indicators, the indicator reading, stop-loss and take-profit levels with their odds, the measured base rate, practice trading and every lesson. ${AI_FREE_DAILY} written reports a day.</p></div>`
-    + `<div class="plan-card"><div class="plan-price">Pro</div><p>Unlimited written reports (up to ${PRO_AI_DAILY} a day), tighter price ranges (50% to 75% sure), the screener, side-by-side compare and extra take-profit levels.`
+    + `<div class="plan-card"><div class="plan-price">Pro</div><p>Unlimited written reports (up to ${PRO_AI_DAILY} a day), tighter price ranges, the screener, side-by-side compare and extra take-profit levels.`
     + (prices.length ? ` ${esc(prices.join(', '))}.` : '')
     + (TRIAL_DAYS > 0 ? ` A first subscription starts with a ${TRIAL_DAYS}-day free trial.` : '')
     + ` Renews automatically until you cancel; cancel any time from this page.</p></div>`;
