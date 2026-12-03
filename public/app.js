@@ -341,6 +341,14 @@
   // The range leans toward the reader's side (Dec 3 2026): for a buyer one
   // end sits near today's price and the other reaches up; for a short seller
   // it mirrors. Same tested chance either way (see LEAN_UP / LEAN_DN).
+  // Up or down (Dec 3 2026): which is more likely is answered by the one
+  // thing that held up in testing, the base rate. Large US stocks finished
+  // higher more often than lower over every hold length, and about equally
+  // in 2006-2015 and 2016-2026. A per-stock up chance was tested too and
+  // carried no information (whatever it said, about 56% of holds rose), so
+  // it is not shown. Measured on 131 US stocks and funds, 2006-2026.
+  const UP_RATE = { 2: 53, 3: 54, 5: 55, 10: 57, 15: 58, 20: 58 };
+  const upLine = (N, side) => `Over the past 20 years, large US stocks finished higher after ${N} trading days ${UP_RATE[N]} times in 100${side === 'short' ? ', which works against a short' : ''}. That is true of stocks in general; nothing on this chart changes it.`;
   const leanOf = (x, side) => x && x.upLow != null ? (side === 'short' ? { low: x.dnLow, high: x.dnHigh } : { low: x.upLow, high: x.upHigh }) : x;
   const accFor = (r, pro) => { const ok = (L) => r && r.levels && r.levels[L]; return ok(holdAcc) ? holdAcc : ok(80) ? 80 : ok(70) ? 70 : [75, 65, 60, 55, 50].find(ok) || null; };
   try { const v = JSON.parse(localStorage.getItem('cg_hold') || 'null'); if (v) { if (v.side === 'short') holdSide = 'short'; if (v.acc >= 50 && v.acc <= 95 && v.acc % 5 === 0) holdAcc = v.acc; if (v.n >= 2 && v.n <= 20) holdN = HOLD_CHOICES.reduce((a, c) => Math.abs(c - v.n) < Math.abs(a - v.n) ? c : a, 5); } } catch (e) {}
@@ -374,7 +382,8 @@
     $('holdBody').innerHTML =
       `<div class="hold-exit"><span class="hold-exit-l">${long ? 'Sell by the close on' : 'Buy back by the close on'}</span><span class="hold-exit-d">${esc(fmtDayLong(exitDay))}</span><span class="hold-exit-s">${N} trading days after ${esc(fmtDayShort(H.asOf))}, skipping weekends and market holidays</span></div>`
       + (lv ? `<p class="hold-range">By then the price will likely be between <b>${f(lv.low)}</b> and <b>${f(lv.high)}</b> ${esc(ccy)} <span class="muted">(${pc(side.entry, lv.low)} to ${pc(side.entry, lv.high)}, ${acc}% chance)</span>.</p>`
-          + `<p class="hold-lean">${long ? `The rest of the time it most likely ends below ${f(lv.low)}.` : `The rest of the time it most likely ends above ${f(lv.high)}.`} The range is set for your side; it does not say which way the price will go.</p>` : '')
+          + `<p class="hold-lean">${long ? `The rest of the time it most likely ends below ${f(lv.low)}.` : `The rest of the time it most likely ends above ${f(lv.high)}.`} The range is set for your side.</p>` : '')
+      + (lv && UP_RATE[N] ? `<p class="hold-updown"><b>Slightly more likely up (${UP_RATE[N]}%).</b> ${esc(upLine(N, holdSide))}</p>` : '')
       + (earnIn ? `<p class="hold-earn"><b>Earnings inside your hold:</b> ${esc(fmtDayShort(e.next))}. Stocks can jump on a release, so the range above is drawn wider for it.</p>` : '')
       + `<div class="hold-grid">`
       + stat(`Stop · ${f(side.stop)}`, `${stop1}%`, `chance it is hit first (${pc(side.entry, side.stop)})`, 'bad')
@@ -2286,7 +2295,7 @@
     if (!d) return null;
     const H = d.hold, f = (v) => (+v).toFixed(2);
     const r = H && H.ranges && H.ranges.find(x => x.days === holdN && x.levels), acc = accFor(r), x = acc && leanOf(r.levels[acc], holdSide);
-    if (x) return { k: `Likely by ${fmtDayLong(H.dates[holdN - 1])}`, v: `${f(x.low)} to ${f(x.high)}`, m: `${acc}% chance it closes in this range, ${holdN} trading days out` };
+    if (x) return { k: `Likely by ${fmtDayLong(H.dates[holdN - 1])}`, v: `${f(x.low)} to ${f(x.high)}`, m: `${acc}% chance it closes in this range, ${holdN} trading days out${UP_RATE[holdN] ? ` · more likely up (${UP_RATE[holdN]}%)` : ''}` };
     const b = (d.bands || []).find(x => x.days === 5 || x.days === 7);
     if (b) return { k: 'Likely in 1 week', v: `${f(b.low)} to ${f(b.high)}`, m: '80% chance it closes in this range' };
     return null;
