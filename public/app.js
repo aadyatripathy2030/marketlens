@@ -350,8 +350,21 @@
   const UP_RATE = { 2: 53, 3: 54, 5: 55, 10: 57, 15: 58, 20: 58 };
   const upLine = (N, side) => `Over the past 20 years, large US stocks finished higher after ${N} trading days ${UP_RATE[N]} times in 100${side === 'short' ? ', which works against a short' : ''}. That is true of stocks in general; nothing on this chart changes it.`;
   const leanOf = (x, side) => x && x.upLow != null ? (side === 'short' ? { low: x.dnLow, high: x.dnHigh } : { low: x.upLow, high: x.upHigh }) : x;
-  const accFor = (r, pro) => { const ok = (L) => r && r.levels && r.levels[L]; return ok(holdAcc) ? holdAcc : ok(80) ? 80 : ok(70) ? 70 : [75, 65, 60, 55, 50].find(ok) || null; };
-  try { const v = JSON.parse(localStorage.getItem('cg_hold') || 'null'); if (v) { if (v.side === 'short') holdSide = 'short'; if (v.acc >= 50 && v.acc <= 95 && v.acc % 5 === 0) holdAcc = v.acc; if (v.n >= 2 && v.n <= 20) holdN = HOLD_CHOICES.reduce((a, c) => Math.abs(c - v.n) < Math.abs(a - v.n) ? c : a, 5); } } catch (e) {}
+  // Any whole percent from 50 to 95 (Dec 3 2026). The server sends the
+  // tested ranges every 5 points; a percent in between is drawn between the
+  // two nearest ones (geometrically, so each edge moves smoothly), so the
+  // range changes with every point instead of jumping in fixed steps.
+  const levelAt = (r, L) => {
+    const lv = r && r.levels; if (!lv || L == null) return null;
+    if (lv[L]) return lv[L];
+    const a = Math.floor(L / 5) * 5, b = a + 5, A = lv[a], B = lv[b];
+    if (!A || !B) return null;
+    const w = (L - a) / 5, out = {};
+    for (const k of Object.keys(A)) { const x = +A[k], y = +B[k]; out[k] = (typeof A[k] === 'number' && x > 0 && y > 0) ? Math.exp(Math.log(x) + w * (Math.log(y) - Math.log(x))) : A[k]; }
+    return out;
+  };
+  const accFor = (r, pro) => { const ok = (L) => !!levelAt(r, L); return ok(holdAcc) ? holdAcc : ok(80) ? 80 : ok(70) ? 70 : [75, 65, 60, 55, 50].find(ok) || null; };
+  try { const v = JSON.parse(localStorage.getItem('cg_hold') || 'null'); if (v) { if (v.side === 'short') holdSide = 'short'; if (v.acc >= 50 && v.acc <= 95 && Number.isInteger(v.acc)) holdAcc = v.acc; if (v.n >= 2 && v.n <= 20) holdN = HOLD_CHOICES.reduce((a, c) => Math.abs(c - v.n) < Math.abs(a - v.n) ? c : a, 5); } } catch (e) {}
   const saveHold = () => { try { localStorage.setItem('cg_hold', JSON.stringify({ side: holdSide, n: holdN, acc: holdAcc })); } catch (e) {} };
   // One formatter, built once: building it on every call cost about 0.1s of
   // the first load on a phone.
@@ -368,7 +381,7 @@
     card.querySelectorAll('.seg-btn').forEach(b => { const on = b.dataset.side === holdSide; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     const ccy = holdData.currency || '', f = (v) => (+v).toFixed(2), N = holdN, long = holdSide === 'long';
     const pc = (a, b) => { const x = (b / a - 1) * 100; return (x >= 0 ? '+' : '') + x.toFixed(1) + '%'; };
-    const exitDay = H.dates[N - 1], rg = H.ranges.find(r => r.days === N), acc = accFor(rg), lv = acc && leanOf(rg.levels[acc], holdSide);
+    const exitDay = H.dates[N - 1], rg = H.ranges.find(r => r.days === N), acc = accFor(rg), lv = acc && leanOf(levelAt(rg, acc), holdSide);
     // Slider steps 0..9 run from the widest range (95%) to the tightest (50%).
     { const el = $('holdAcc'), step = (95 - acc) / 5, pos = (k) => k / 9 * 100;
       if (!accDragging) el.value = step; $('holdAccOut').innerHTML = lv ? `${!ccy || ccy === 'USD' ? '$' : ''}${(lv.high - lv.low).toFixed(2)}${ccy && ccy !== 'USD' ? ' ' + esc(ccy) : ''} range <span class="acc-pct">${acc}% chance</span>` : `${acc}% chance`;
@@ -405,15 +418,17 @@
   // Pointer events, since :active is unreliable on touch screens.
   { const box = $('accSlider'), el = $('holdAcc');
     const maxK = () => (holdData && holdData.hold && holdData.hold.pro) ? 9 : 3;
-    const apply = (k) => {
-      const L = 95 - 5 * k;
+    const pctOf = (v) => Math.round(95 - 5 * v);
+    const apply = (v) => {
+      const L = pctOf(v);
       if (L !== holdAcc) { holdAcc = L; saveHold(); renderHold(); if (lastData) showChartCall(lastData); }
     };
     const nudgePro = () => { $('holdAccNote').classList.add('flash'); setTimeout(() => $('holdAccNote').classList.remove('flash'), 900); };
     const settle = () => {
       if (!accDragging) return;
       accDragging = false; box.classList.remove('drag');
-      const k = Math.max(0, Math.min(maxK(), Math.round(+el.value)));
+      // Settle on the whole percent under the handle.
+      const k = (95 - pctOf(Math.max(0, Math.min(maxK(), +el.value)))) / 5;
       el.value = k; box.style.setProperty('--p', k / 9); apply(k); renderHold();
     };
     el.addEventListener('pointerdown', () => { accDragging = true; box.classList.add('drag'); });
@@ -423,15 +438,15 @@
       let v = +el.value;
       if (v > maxK()) { v = maxK(); el.value = v; nudgePro(); }
       if (accDragging) box.style.setProperty('--p', v / 9);
-      apply(Math.round(v));
+      apply(v);
     });
-    // Arrow keys move one whole step (the input itself moves in hundredths).
+    // Arrow keys move one percent.
     el.addEventListener('keydown', (e) => {
       const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
       if (!d) return;
       e.preventDefault();
-      let k = Math.round(+el.value) + d;
-      if (k > maxK()) { k = maxK(); nudgePro(); }
+      let k = (95 - pctOf(+el.value)) / 5 + d / 5;
+      if (k > maxK() + 1e-9) { k = maxK(); nudgePro(); }
       k = Math.max(0, k); el.value = k; box.style.setProperty('--p', k / 9); apply(k);
     });
   }
@@ -2216,7 +2231,7 @@
     // the chart is drawing. No up/down call (Dec 2 2026).
     const L = lastData.levels, H = lastData.hold, f = (v) => (+v).toFixed(2);
     const r5 = H && H.ranges && H.ranges.find(x => x.days === 5 && x.levels), a5 = accFor(r5);
-    const rg = a5 ? leanOf(r5.levels[a5], 'long') : null;
+    const rg = a5 ? leanOf(levelAt(r5, a5), 'long') : null;
     if (lastData.locked || !rg) { $('homeCall').classList.add('hidden'); return; }
     $('homeCallV').textContent = `${f(rg.low)} to ${f(rg.high)}`;
     $('homeCallV').className = 'home-call-v neutral';
@@ -2329,7 +2344,7 @@
   function landingFor(d) {
     if (!d) return null;
     const H = d.hold, f = (v) => (+v).toFixed(2);
-    const r = H && H.ranges && H.ranges.find(x => x.days === holdN && x.levels), acc = accFor(r), x = acc && leanOf(r.levels[acc], holdSide);
+    const r = H && H.ranges && H.ranges.find(x => x.days === holdN && x.levels), acc = accFor(r), x = acc && leanOf(levelAt(r, acc), holdSide);
     if (x) return { k: `Likely by ${fmtDayLong(H.dates[holdN - 1])}`, v: `${f(x.low)} to ${f(x.high)}`, m: `${acc}% chance it closes in this range, ${holdN} trading days out${UP_RATE[holdN] ? ` · more likely up (${UP_RATE[holdN]}%)` : ''}` };
     const b = (d.bands || []).find(x => x.days === 5 || x.days === 7);
     if (b) return { k: 'Likely in 1 week', v: `${f(b.low)} to ${f(b.high)}`, m: '80% chance it closes in this range' };
