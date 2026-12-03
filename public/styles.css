@@ -2931,3 +2931,32 @@ html:not(.loaded) .bg-blobs i { animation-play-state: paused; }
    footer starts below the fold instead of jumping down when lessons, plans
    or charts arrive (Learn measured a 0.47 shift from this). */
 .view:not(#view-home) { min-height: 100vh; }
+
+/* ==== Simple analysis page (Dec 3 2026) ====
+   The top holds only the stock price, the range, the slider and the chart;
+   the trade details, summary and everything Advanced follow below. */
+#view-analyze .layout { display: block; max-width: 960px; margin: 0 auto; }
+#view-analyze .sidebar { margin-top: 24px; }
+#view-analyze .head { display: block; margin-bottom: 4px; }
+#view-analyze .sym-row { gap: 10px; }
+#view-analyze .sym { font-size: 15px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+#view-analyze .top-range { margin: 20px 0 24px; }
+#view-analyze .top-range .verdict { background: none; border: 0; padding: 0; text-align: left; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; }
+#view-analyze .top-range .verdict-kicker { order: 2; font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
+#view-analyze .top-range .verdict-action { order: 1; font-size: 28px; font-weight: 600; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+#view-analyze .top-range .verdict-meta { order: 3; flex-basis: 100%; font-size: 13px; margin: 0; }
+#view-analyze .top-range .hold-acc { margin-top: 16px; gap: 4px; }
+#view-analyze .top-range .acc-scale { font-size: 12px; }
+#view-analyze .top-range .hold-acc-note:empty { display: none; }
+#view-analyze .top-range .hold-acc-note { font-size: 12px; margin: 2px 0 0; }
+#view-analyze #chartPanel { margin-top: 0; }
+#view-analyze #holdCard { margin-top: 32px; }
+#view-analyze .ai-card { margin-top: 24px; }
+#view-analyze .adv-bar { margin-top: 32px; background: none; border: 0; padding: 0; }
+#view-analyze .section-h .sub, #view-analyze .levels-note, #view-analyze .chart-hint, #view-analyze .tf-label { display: none; }
+#view-analyze .hold-stat-s { font-size: 12px; }
+.result.locked .top-range, .result.locked .ai-card, .result.locked .adv-bar, .result.locked #holdCard { display: none; }
+@media (max-width: 640px) { #view-analyze .top-range .verdict-action { font-size: 24px; } }
+#view-analyze .controls { max-width: 960px; margin-left: auto; margin-right: auto; }
+#view-analyze #risk, #view-analyze #bandsCard .compare-note, #view-analyze .conf-tag { display: none !important; }
+body[data-view="analyze"] .disclaimer { display: none; }

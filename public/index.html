@@ -264,7 +264,7 @@
 
   <!-- ANALYZE -->
   <section class="view hidden" id="view-analyze">
-  <h1 class="view-h" id="analyzeH">Chart analysis</h1>
+  <h1 class="view-h sr-only" id="analyzeH">Chart analysis</h1>
   <div class="controls">
     <form class="search" id="searchForm" toolname="analyze_stock" tooldescription="Analyze a US stock or crypto pair: chart, likely price range with its chance, stop loss and take profit.">
       <div class="search-box">
@@ -287,85 +287,24 @@
             <div class="sym-row"><div class="sym" id="symName"></div><button class="watch-btn" id="watchBtn" title="Save to watchlist">☆ Watch</button></div>
             <div class="price"><span id="price"></span> <span class="chg" id="chg"></span></div>
           </div>
+        </div>
+        <p class="reason hidden" id="reason"></p>
+        <div class="top-range" id="topRange">
           <div class="verdict" id="verdict">
-            <!-- The headline call. The indicators make it; the measured record
-                 can hold it back when the history clearly disagrees. The gauge
-                 card below shows both parts with their evidence. -->
             <div class="verdict-kicker" id="vKicker">Likely landing</div>
             <div class="verdict-action" id="vAction"></div>
             <div class="verdict-meta" id="vMeta"></div>
           </div>
-        </div>
-        <p class="reason hidden" id="reason"></p>
-        <!-- Your trade (Dec 2 2026): pick buy or sell short and how many
-             trading days you plan to hold, 2 to 20; see the date to exit by,
-             where the price will likely be then, and the odds of the stop or
-             each target being reached first. Odds and ranges both tested on
-             2016-2026 (see holdOdds / HOLD_VOLK in indicators.js). -->
-        <!-- Advanced (Dec 2 2026): the default view keeps what a swing trade
-             is decided on (where the price will likely land, the stop and
-             target odds, the chart, the short summary). Indicators, patterns,
-             extra chart tools, fundamentals and news
-             sit behind one switch, remembered per browser. -->
-        <div class="adv-bar" id="advBar">
-          <button type="button" class="adv-switch" id="advToggle" role="switch" aria-checked="false" aria-labelledby="advLbl"><span class="adv-knob"></span></button>
-          <span class="adv-lbl" id="advLbl">Advanced</span>
-          <span class="adv-sub" id="advSub">Indicators, patterns, chart tools, fundamentals and news</span>
-        </div>
-        <div class="card hidden" id="holdCard">
-          <div class="section-h">Your swing trade <span class="conf-tag good" title="Tested on 2016 to 2026 prices: every chance shown was within 2 points of what happened, and each range held within about a point of the accuracy it says.">Tested · accurate</span></div>
-          <p class="hold-why">A swing trade is held for days, not minutes. Choose your side and how long you plan to hold.</p>
-          <div class="hold-in">
-            <div class="seg" id="holdSide" role="group" aria-label="Buy or sell short">
-              <button type="button" class="seg-btn active" data-side="long" aria-pressed="true">I buy</button>
-              <button type="button" class="seg-btn" data-side="short" aria-pressed="false">I sell short</button>
-            </div>
-            <div class="hold-days"><span class="hold-days-l">Hold for</span>
-              <div class="hold-chips" id="holdN" role="group" aria-label="How long you plan to hold">
-                <button type="button" class="hold-chip" data-n="2">2 days</button>
-                <button type="button" class="hold-chip" data-n="3">3 days</button>
-                <button type="button" class="hold-chip active" data-n="5">1 week</button>
-                <button type="button" class="hold-chip" data-n="10">2 weeks</button>
-                <button type="button" class="hold-chip" data-n="15">3 weeks</button>
-                <button type="button" class="hold-chip" data-n="20">4 weeks</button>
-              </div></div>
             <div class="hold-acc">
-              <div class="acc-top"><label class="hold-days-l" for="holdAcc">Choose how tight the range is</label><output class="acc-out" id="holdAccOut" for="holdAcc">80% chance</output></div>
+              <label class="sr-only" for="holdAcc">How tight the range is</label><output class="acc-out sr-only" id="holdAccOut" for="holdAcc"></output>
               <div class="lg-slider" id="accSlider">
                 <div class="lg-track" aria-hidden="true"><div class="lg-fill"></div></div>
                 <input type="range" class="acc-range" id="holdAcc" min="0" max="9" step="0.01" value="3" aria-describedby="holdAccNote">
                 <div class="lg-thumb" aria-hidden="true"><span class="lg-glint"></span></div>
               </div>
-              <div class="acc-scale" aria-hidden="true"><span>Wider</span><span class="acc-pro-mark" id="accProMark">Tighter: Pro</span><span>Tightest</span></div>
-              <p class="hold-acc-note" id="holdAccNote">The tighter the range, the lower the chance the price lands in it.</p></div>
-          </div>
-          <div id="holdBody"></div>
+              <div class="acc-scale" aria-hidden="true"><span>Wider</span><span class="acc-pro-mark" id="accProMark">Pro</span><span>Tighter</span></div>
+              <p class="hold-acc-note" id="holdAccNote"></p></div>
         </div>
-        <div class="card ai-score-card hidden" id="scoreCard">
-          <div class="gauge">
-            <svg width="118" height="118" viewBox="0 0 118 118">
-              <circle cx="59" cy="59" r="52" fill="none" stroke="var(--card-hi)" stroke-width="10"></circle>
-              <circle id="gaugeArc" class="gauge-arc" cx="59" cy="59" r="52" fill="none" stroke="var(--ai)" stroke-width="10" stroke-linecap="round"></circle>
-            </svg>
-            <div class="gauge-num"><div class="gauge-score" id="gScore">—</div><div class="gauge-of">/ 100</div></div>
-          </div>
-          <div class="ai-score-info">
-            <!-- The same verdict as the chip at the top, with its reason, then
-                 the measurement it was checked against, then the indicator
-                 score it came from. One word, stated once, explained twice. -->
-            <div class="signal-row hidden" id="signalRow">
-              <span class="signal-kicker">Indicators</span>
-              <span class="signal-badge" id="signalBadge"></span>
-              <span class="signal-why" id="signalWhy"></span>
-            </div>
-            <p class="edge-line lead" id="edgeLine"></p>
-            <div class="ai-score-lead" id="aiLead">Indicator score</div>
-            <div class="ai-rec" id="aiRec">—</div>
-            <p class="lean-factors hidden" id="leanFactors"></p>
-            <div class="ai-score-meta"><span>Agreement <b id="aiConf">—</b></span><span>Risk <b id="aiRisk">—</b></span></div>
-          </div>
-        </div>
-
         <div id="chartSlotAnalyze"></div>
         <div class="card chart-card" id="chartPanel">
           <div class="chart-top">
@@ -379,7 +318,7 @@
             </div>
             <div class="chart-time">
               <div class="tf-group tf-interval adv">
-                <span class="tf-label">Each candle</span>
+                
                 <div class="range" id="interval" role="group" aria-label="Candle interval: how much time each candle covers">
                   <button class="range-btn" data-iv="1h">1h</button>
                   <button class="range-btn" data-iv="4h">4h</button>
@@ -389,7 +328,7 @@
                 </div>
               </div>
               <div class="tf-group">
-                <span class="tf-label">History</span>
+                
                 <div class="range" id="range" role="group" aria-label="How far back to view">
                   <button class="range-btn" data-days="21">1M</button>
                   <button class="range-btn" data-days="63">3M</button>
@@ -416,12 +355,7 @@
             <button type="button" class="link-btn" id="cpReset">Reset to theme colors</button>
           </div>
           <canvas id="chart"></canvas>
-          <p class="chart-hint hint-mouse">Scroll to zoom · drag to pan in any direction · drag the price scale on the right or the time scale along the bottom to stretch that axis · double-click to re-fit</p>
-          <p class="chart-hint hint-touch">Swipe sideways to pan · pinch to zoom · drag the price scale on the right to stretch it · double-tap to re-fit</p>
         </div>
-
-        <!-- Shown in place of everything below the chart when there is no
-             session. It says only what to do, not what is missing. -->
         <div class="card" id="chartWall">
           <h2 class="wall-h">Create an account and sign in to view the full chart.</h2>
           <p class="wall-p">It is free: an email address and a password.</p>
@@ -430,6 +364,58 @@
             <button type="button" class="btn btn-ghost" id="chartWallLogin">Sign in</button>
           </div>
         </div>
+        <div class="card hidden" id="holdCard">
+          <div class="section-h">Your trade</div>
+          <div class="hold-in">
+            <div class="seg" id="holdSide" role="group" aria-label="Buy or sell short">
+              <button type="button" class="seg-btn active" data-side="long" aria-pressed="true">I buy</button>
+              <button type="button" class="seg-btn" data-side="short" aria-pressed="false">I sell short</button>
+            </div>
+            <div class="hold-days"><span class="hold-days-l">Hold for</span>
+              <div class="hold-chips" id="holdN" role="group" aria-label="How long you plan to hold">
+                <button type="button" class="hold-chip" data-n="2">2 days</button>
+                <button type="button" class="hold-chip" data-n="3">3 days</button>
+                <button type="button" class="hold-chip active" data-n="5">1 week</button>
+                <button type="button" class="hold-chip" data-n="10">2 weeks</button>
+                <button type="button" class="hold-chip" data-n="15">3 weeks</button>
+                <button type="button" class="hold-chip" data-n="20">4 weeks</button>
+              </div></div>
+          </div>
+          <div id="holdBody"></div>
+        </div>
+        <div class="card ai-card">
+          <div class="ai-head">Written summary <span class="ai-badge" id="aiTag"></span></div>
+          <p class="ai-body" id="aiBody"><span class="skel skel-line"></span><span class="skel skel-line short"></span><span class="skel skel-line"></span></p>
+        </div>
+        <div class="adv-bar" id="advBar">
+          <button type="button" class="adv-switch" id="advToggle" role="switch" aria-checked="false" aria-labelledby="advLbl"><span class="adv-knob"></span></button>
+          <span class="adv-lbl" id="advLbl">Advanced</span>
+        </div>
+        <div class="card ai-score-card hidden" id="scoreCard">
+          <div class="gauge">
+            <svg width="118" height="118" viewBox="0 0 118 118">
+              <circle cx="59" cy="59" r="52" fill="none" stroke="var(--card-hi)" stroke-width="10"></circle>
+              <circle id="gaugeArc" class="gauge-arc" cx="59" cy="59" r="52" fill="none" stroke="var(--ai)" stroke-width="10" stroke-linecap="round"></circle>
+            </svg>
+            <div class="gauge-num"><div class="gauge-score" id="gScore">—</div><div class="gauge-of">/ 100</div></div>
+          </div>
+          <div class="ai-score-info">
+            <!-- The same verdict as the chip at the top, with its reason, then
+                 the measurement it was checked against, then the indicator
+                 score it came from. One word, stated once, explained twice. -->
+            <div class="signal-row hidden" id="signalRow">
+              <span class="signal-kicker">Indicators</span>
+              <span class="signal-badge" id="signalBadge"></span>
+              <span class="signal-why" id="signalWhy"></span>
+            </div>
+            <p class="edge-line lead" id="edgeLine"></p>
+            <div class="ai-score-lead" id="aiLead">Indicator score</div>
+            <div class="ai-rec" id="aiRec">—</div>
+            <p class="lean-factors hidden" id="leanFactors"></p>
+            <div class="ai-score-meta"><span>Agreement <b id="aiConf">—</b></span><span>Risk <b id="aiRisk">—</b></span></div>
+          </div>
+        </div>
+
 
         <div class="tiles adv" id="tiles"></div>
         <p class="risk hidden" id="risk"></p>
@@ -446,7 +432,7 @@
           <p class="pat-foot">How we tested: every pattern was found by the same rules on 111 large US stocks (index and sector funds left out) and 5 cryptocurrencies, daily prices from 2006 to 2026, and compared with ordinary days. The rules were set on 2006–2015 and checked on 2016–2026. A pattern counts as leaning one way only if it did so clearly in both periods. On the stocks, none did. Crypto has only one test period, so no crypto pattern is counted as leaning. Past patterns do not guarantee what happens next. Educational only, not financial advice. <a href="/learn/candles" data-lesson="candles">Lesson: Candlestick Patterns</a></p>
         </div>
 
-        <div class="card" id="bandsCard">
+        <div class="card adv" id="bandsCard">
           <div class="section-h">Likely price range <span class="conf-tag good" title="Tested on 2016 to 2026 prices: the price landed inside 79 to 80% of the time.">Tested · most accurate</span> <span class="sub">8 in 10 chance the price lands inside, tested on 2016–2026 prices. It shows how far it may move, not which way.</span></div>
           <div class="bands" id="bands"></div>
         </div>
@@ -508,10 +494,6 @@
       </div>
 
       <aside class="sidebar">
-        <div class="card ai-card">
-          <div class="ai-head">Written summary <span class="ai-badge" id="aiTag"></span></div>
-          <p class="ai-body" id="aiBody"><span class="skel skel-line"></span><span class="skel skel-line short"></span><span class="skel skel-line"></span></p>
-        </div>
         <p class="note" id="note"></p>
 
       </aside>

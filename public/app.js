@@ -387,7 +387,7 @@
       if (!accDragging) el.value = step; $('holdAccOut').innerHTML = lv ? `${!ccy || ccy === 'USD' ? '$' : ''}${(lv.high - lv.low).toFixed(2)}${ccy && ccy !== 'USD' ? ' ' + esc(ccy) : ''} range <span class="acc-pct">${acc}% chance</span>` : `${acc}% chance`;
       const box = $('accSlider'); if (!accDragging) box.style.setProperty('--p', step / 9); box.style.setProperty('--lock', H.pro ? '100%' : pos(3.5) + '%');
       box.classList.toggle('free', !H.pro); $('accProMark').hidden = !!H.pro;
-      $('holdAccNote').innerHTML = H.pro ? 'The tighter the range, the lower the chance the price lands in it.' : 'The tighter the range, the lower the chance the price lands in it. Tighter ranges are part of <a href="/pricing" data-view="pricing">Pro</a>.'; }
+      $('holdAccNote').innerHTML = H.pro ? '' : 'Ranges tighter than 80% are part of <a href="/pricing" data-view="pricing">Pro</a>.'; }
     const t = side.targets, k = N - 1;
     const hit1 = side.hitBy[0][k], stop1 = side.stopBy[0][k], neither = Math.max(0, 100 - hit1 - stop1);
     const hit2 = side.hitBy[1] ? side.hitBy[1][k] : null;
@@ -396,18 +396,15 @@
     const earnIn = e && e.next && e.inDays != null && e.inDays >= 0 && e.inDays <= N;
     const stat = (label, val, sub, cls) => `<div class="hold-stat ${cls || ''}"><div class="hold-stat-l">${label}</div><div class="hold-stat-v">${val}</div>${sub ? `<div class="hold-stat-s">${sub}</div>` : ''}</div>`;
     $('holdBody').innerHTML =
-      `<div class="hold-exit"><span class="hold-exit-l">${long ? 'Sell by the close on' : 'Buy back by the close on'}</span><span class="hold-exit-d">${esc(fmtDayLong(exitDay))}</span><span class="hold-exit-s">${N} trading days after ${esc(fmtDayShort(H.asOf))}, skipping weekends and market holidays</span></div>`
-      + (lv ? `<p class="hold-range">By then the price will likely be between <b>${f(lv.low)}</b> and <b>${f(lv.high)}</b> ${esc(ccy)} <span class="muted">(${pc(side.entry, lv.low)} to ${pc(side.entry, lv.high)}, ${acc}% chance)</span>.</p>`
-          + `<p class="hold-lean">${long ? `The rest of the time it most likely ends below ${f(lv.low)}.` : `The rest of the time it most likely ends above ${f(lv.high)}.`} The range is set for your side.</p>` : '')
-      + (lv && UP_RATE[N] ? `<p class="hold-updown"><b>Slightly more likely up (${UP_RATE[N]}%).</b> ${esc(upLine(N, holdSide))}</p>` : '')
-      + (earnIn ? `<p class="hold-earn"><b>Earnings inside your hold:</b> ${esc(fmtDayShort(e.next))}. Stocks can jump on a release, so the range above is drawn wider for it.</p>` : '')
+      `<div class="hold-exit"><span class="hold-exit-l">${long ? 'Sell by' : 'Buy back by'}</span><span class="hold-exit-d">${esc(fmtDayLong(exitDay))}</span></div>`
+      + (earnIn ? `<p class="hold-earn">Earnings ${esc(fmtDayShort(e.next))}: the range is wider for it.</p>` : '')
       + `<div class="hold-grid">`
-      + stat(`Stop · ${f(side.stop)}`, `${stop1}%`, `chance it is hit first (${pc(side.entry, side.stop)})`, 'bad')
-      + stat(`Target · ${f(t[0].price)}`, `${hit1}%`, `chance it is reached first (${pc(side.entry, t[0].price)})`, 'good')
-      + (hit2 != null && t[1] ? stat(`Bigger target · ${f(t[1].price)}`, `${hit2}%`, `chance it is reached first (${pc(side.entry, t[1].price)})`, 'good') : '')
-      + stat('Neither by then', `${neither}%`, `no stop and no first target: you would ${long ? 'sell' : 'buy back'} at that day&rsquo;s price`)
+      + stat(`Stop ${f(side.stop)}`, `${stop1}%`, 'hit first', 'bad')
+      + stat(`Target ${f(t[0].price)}`, `${hit1}%`, 'reached first', 'good')
+      + (hit2 != null && t[1] ? stat(`Target 2 ${f(t[1].price)}`, `${hit2}%`, 'reached first', 'good') : '')
+      + stat('Neither', `${neither}%`, 'by then')
       + `</div>`
-      + `<p class="hold-note">${med ? `When the first target was reached, it typically took about ${med} trading day${med === 1 ? '' : 's'}. ` : ''}The target is the same distance from your entry as the stop, so these odds come from how far ${esc(holdData.symbol || 'the stock')} moves, not which way: direction is about a coin flip. A gap can skip past a stop.</p>`;
+      ;
   }
   $('holdN').querySelectorAll('.hold-chip').forEach(b => b.addEventListener('click', () => { holdN = +b.dataset.n; saveHold(); renderHold(); if (lastData) showChartCall(lastData); }));
   // Free readers can tighten down to 80%; tighter than that is Pro, so the
@@ -2149,13 +2146,8 @@
       const rt = d.rating || {};
       const v = d.verdict || {};
       const call = d.call;
+      // The range shows as soon as the data lands (Dec 3 2026).
       showChartCall(d);
-      // The headline waits for every factor (news, analysts, market, options,
-      // past events and the rest), not just the chart; the chart-only call
-      // shows only if that never arrives.
-      $('vKicker').textContent = 'Everything weighed';
-      $('vAction').textContent = 'Weighing\u2026';
-      $('verdict').className = 'verdict neutral';
       $('reason').textContent = ratingReason(d);
       const GAUGE_C = 2 * Math.PI * 52;
       const arc = $('gaugeArc');
@@ -2345,9 +2337,9 @@
     if (!d) return null;
     const H = d.hold, f = (v) => (+v).toFixed(2);
     const r = H && H.ranges && H.ranges.find(x => x.days === holdN && x.levels), acc = accFor(r), x = acc && leanOf(levelAt(r, acc), holdSide);
-    if (x) return { k: `Likely by ${fmtDayLong(H.dates[holdN - 1])}`, v: `${f(x.low)} to ${f(x.high)}`, m: `${acc}% chance it closes in this range, ${holdN} trading days out${UP_RATE[holdN] ? ` · more likely up (${UP_RATE[holdN]}%)` : ''}` };
+    if (x) return { k: `By ${fmtDayLong(H.dates[holdN - 1])}`, v: `${f(x.low)} – ${f(x.high)}`, m: `${acc}% chance${UP_RATE[holdN] ? ` · more likely up (${UP_RATE[holdN]}%)` : ''}` };
     const b = (d.bands || []).find(x => x.days === 5 || x.days === 7);
-    if (b) return { k: 'Likely in 1 week', v: `${f(b.low)} to ${f(b.high)}`, m: '80% chance it closes in this range' };
+    if (b) return { k: 'In 1 week', v: `${f(b.low)} – ${f(b.high)}`, m: '80% chance' };
     return null;
   }
   function showChartCall(d) {
@@ -2478,8 +2470,7 @@
           if (!sym) return { content: [{ type: 'text', text: 'No symbol given.' }] };
           showView('analyze'); $('symbol').value = sym; await run(sym);
           const t = (id) => { const e = document.getElementById(id); return e ? e.textContent.trim() : ''; };
-          const range = document.querySelector('.hold-range');
-          const text = [sym, t('price'), t('vMeta'), range ? range.textContent.trim() : ''].filter(Boolean).join('\n');
+          const text = [sym, t('price'), [t('vAction'), t('vKicker')].filter(Boolean).join(' '), t('vMeta')].filter(Boolean).join('\n');
           return { content: [{ type: 'text', text: text || ('Could not load ' + sym + '.') }] };
         },
       });
