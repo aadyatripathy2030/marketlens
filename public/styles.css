@@ -2861,3 +2861,57 @@ html.adv-off .adv { display: none !important; }
 .lg-slider:not(.drag) .lg-thumb { transition: left .38s cubic-bezier(.34, 1.4, .64, 1), transform .45s cubic-bezier(.34, 1.56, .64, 1), background .25s, box-shadow .25s; }
 .lg-slider:not(.drag) .lg-fill { transition: width .38s cubic-bezier(.34, 1.4, .64, 1); }
 .lg-thumb, .lg-fill { will-change: left, width, transform; }
+
+/* ==== Minimal product pages (Dec 3 2026) ====
+   From reports/Minimal product UI patterns.md, applied to every view except
+   the home page (#view-home is left exactly as it was):
+   - Reading sections sit on the page, not in boxes: no border or fill, a
+     hairline above, 40px between sections. Boxes stay only on things you
+     act on (Your swing trade, the chart, pricing plans, forms, lessons).
+   - Two radii (12px boxes, 8px controls), no shadows on boxes.
+   - Page titles 28px/600; section headings 16px/600; numbers tabular.
+   - Green and red only for gains and losses: lesson tags are plain text.
+   - Motion 120/180/260ms, buttons press to .97. */
+:root { --r-box: 12px; --r-ctl: 8px; --dur-fast: 120ms; --dur-base: 180ms; --dur-slow: 260ms; --ease-std: cubic-bezier(.4, 0, .2, 1); }
+.view:not(#view-home) .view-h { font-size: 28px; font-weight: 600; letter-spacing: -.015em; line-height: 1.15; margin-bottom: 8px; }
+.view:not(#view-home) .learn-lead, .view:not(#view-home) .view-sub { font-size: 14px; line-height: 1.55; color: var(--muted); max-width: 640px; }
+.view:not(#view-home) { font-variant-numeric: tabular-nums; }
+.view:not(#view-home) .card { border-radius: var(--r-box); box-shadow: none; }
+
+/* Analyze: reading sections lose their box. */
+#view-analyze :is(#techCard, #patCard, #bandsCard, #levelsCard, #fundCard, #newsCard, .ai-card) {
+  background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0;
+  padding: 24px 0 0; margin-top: 40px; box-shadow: none; }
+#view-analyze .sidebar .ai-card { margin-top: 0; padding-top: 4px; border-top: 0; }
+#view-analyze .section-h { font-size: 16px; font-weight: 600; letter-spacing: -.005em; margin-bottom: 16px; }
+#view-analyze .section-h .sub { font-size: 13px; font-weight: 400; color: var(--muted); }
+#view-analyze .tech-item, #view-analyze .band-row { border-radius: var(--r-ctl); }
+#view-analyze #price { font-size: 40px; font-weight: 500; letter-spacing: -.02em; line-height: 1.1; }
+
+/* Learn: lesson tiles without outlines; tags as quiet text with a dot. */
+#view-learn .learn-card { border: 0; background: var(--card); border-radius: var(--r-box); box-shadow: none; transition: background var(--dur-fast) var(--ease-std), transform var(--dur-fast) var(--ease-std); }
+#view-learn .learn-card:hover { background: var(--card-hi); }
+#view-learn .learn-card:active { transform: scale(.99); }
+#view-learn .learn-title { font-size: 16px; font-weight: 600; letter-spacing: -.005em; }
+#view-learn .applies { background: none !important; border: 0 !important; padding: 0 !important; font-size: 12px; font-weight: 500; color: var(--muted) !important; white-space: nowrap; }
+#view-learn .applies::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--muted); }
+#view-learn .applies-long::before { background: var(--accent); }
+#view-learn .learn-tab { border-radius: var(--r-ctl); }
+#view-learn .learn-detail { max-width: 68ch; }
+#view-learn .learn-section p { font-size: 17px; line-height: 1.6; }
+#view-learn .learn-h { font-size: 32px; font-weight: 600; letter-spacing: -.02em; }
+#view-learn .learn-section h2, #view-learn .learn-section h3 { font-size: 20px; font-weight: 600; margin: 40px 0 12px; }
+
+/* Pricing: flat plans, Pro is the one emphasized box. */
+#view-pricing .plan-card { box-shadow: none; border-radius: var(--r-box); background: var(--card); }
+#view-pricing .plan-card.pro { border-color: color-mix(in srgb, var(--text) 28%, transparent); }
+#view-pricing .pricing { max-width: 960px; gap: 16px; }
+
+/* Settings: one readable column. */
+#view-settings > *:not(.view-h) { max-width: 680px; }
+
+/* Controls: 8px radius on rectangles, press feedback, calm motion. */
+.view:not(#view-home) :is(.btn, button.btn) { transition: background var(--dur-fast) var(--ease-std), border-color var(--dur-fast) var(--ease-std), transform var(--dur-fast) var(--ease-std); }
+.view:not(#view-home) :is(.btn, .ov, .tf-group button, .hold-chip, .seg-btn, .learn-tab):active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { .view:not(#view-home) * { transition-duration: .01ms !important; } .view:not(#view-home) :is(.btn, .ov, .hold-chip, .seg-btn, .learn-tab):active { transform: none; } }
+@media (max-width: 640px) { .view:not(#view-home) .view-h { font-size: 24px; } #view-analyze :is(#techCard, #patCard, #bandsCard, #levelsCard, #fundCard, #newsCard, .ai-card) { margin-top: 32px; } }
