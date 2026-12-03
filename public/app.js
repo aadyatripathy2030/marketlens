@@ -335,7 +335,7 @@
   let practicePlan = null, practicePending = null, planMsg = '';
   // ---- Your trade: a planned hold of 2 to 20 trading days ----
   const HOLD_CHOICES = [2, 3, 5, 10, 15, 20];
-  let holdSide = 'long', holdN = 5, holdData = null, holdAcc = 0;
+  let holdSide = 'long', holdN = 5, holdData = null, holdAcc = 0, accDragging = false;
   // The accuracy actually used: the one chosen if this reader can see it,
   // otherwise 8 in 10 for Pro and 7 in 10 for everyone else.
   // The range leans toward the reader's side (Dec 3 2026): for a buyer one
@@ -368,8 +368,8 @@
     const exitDay = H.dates[N - 1], rg = H.ranges.find(r => r.days === N), acc = accFor(rg), lv = acc && leanOf(rg.levels[acc], holdSide);
     // Slider steps 0..9 run from the widest range (95%) to the tightest (50%).
     { const el = $('holdAcc'), step = (95 - acc) / 5, pos = (k) => k / 9 * 100;
-      el.value = step; $('holdAccOut').innerHTML = lv ? `${!ccy || ccy === 'USD' ? '$' : ''}${(lv.high - lv.low).toFixed(2)}${ccy && ccy !== 'USD' ? ' ' + esc(ccy) : ''} range <span class="acc-pct">${acc}% chance</span>` : `${acc}% chance`;
-      const box = $('accSlider'); box.style.setProperty('--p', step / 9); box.style.setProperty('--lock', H.pro ? '100%' : pos(3.5) + '%');
+      if (!accDragging) el.value = step; $('holdAccOut').innerHTML = lv ? `${!ccy || ccy === 'USD' ? '$' : ''}${(lv.high - lv.low).toFixed(2)}${ccy && ccy !== 'USD' ? ' ' + esc(ccy) : ''} range <span class="acc-pct">${acc}% chance</span>` : `${acc}% chance`;
+      const box = $('accSlider'); if (!accDragging) box.style.setProperty('--p', step / 9); box.style.setProperty('--lock', H.pro ? '100%' : pos(3.5) + '%');
       box.classList.toggle('free', !H.pro); $('accProMark').hidden = !!H.pro;
       $('holdAccNote').innerHTML = H.pro ? 'The tighter the range, the lower the chance the price lands in it.' : 'The tighter the range, the lower the chance the price lands in it. Tighter ranges are part of <a href="/pricing" data-view="pricing">Pro</a>.'; }
     const t = side.targets, k = N - 1;
@@ -396,18 +396,42 @@
   $('holdN').querySelectorAll('.hold-chip').forEach(b => b.addEventListener('click', () => { holdN = +b.dataset.n; saveHold(); renderHold(); if (lastData) showChartCall(lastData); }));
   // Free readers can tighten down to 80%; tighter than that is Pro, so the
   // handle stops there and the note points to Pro instead of jumping away.
-  // Liquid glass handle: it swells into clear glass while held (pointer
-  // events, since :active is unreliable on touch screens).
-  { const box = $('accSlider'), up = () => box.classList.remove('drag');
-    $('holdAcc').addEventListener('pointerdown', () => box.classList.add('drag'));
-    ['pointerup', 'pointercancel', 'blur'].forEach(ev => $('holdAcc').addEventListener(ev, up));
-    window.addEventListener('pointerup', up); }
-  $('holdAcc').addEventListener('input', () => {
-    let L = 95 - 5 * Math.max(0, Math.min(9, Math.round(+$('holdAcc').value)));
-    const pro = holdData && holdData.hold && holdData.hold.pro;
-    if (!pro && L < 80) { L = 80; $('holdAccNote').classList.add('flash'); setTimeout(() => $('holdAccNote').classList.remove('flash'), 900); }
-    holdAcc = L; saveHold(); renderHold(); if (lastData) showChartCall(lastData);
-  });
+  // Liquid glass handle (Dec 3 2026): it swells into clear glass while held
+  // and follows the finger continuously; the range updates as each step is
+  // crossed, and on release the handle glides onto the nearest step.
+  // Pointer events, since :active is unreliable on touch screens.
+  { const box = $('accSlider'), el = $('holdAcc');
+    const maxK = () => (holdData && holdData.hold && holdData.hold.pro) ? 9 : 3;
+    const apply = (k) => {
+      const L = 95 - 5 * k;
+      if (L !== holdAcc) { holdAcc = L; saveHold(); renderHold(); if (lastData) showChartCall(lastData); }
+    };
+    const nudgePro = () => { $('holdAccNote').classList.add('flash'); setTimeout(() => $('holdAccNote').classList.remove('flash'), 900); };
+    const settle = () => {
+      if (!accDragging) return;
+      accDragging = false; box.classList.remove('drag');
+      const k = Math.max(0, Math.min(maxK(), Math.round(+el.value)));
+      el.value = k; box.style.setProperty('--p', k / 9); apply(k); renderHold();
+    };
+    el.addEventListener('pointerdown', () => { accDragging = true; box.classList.add('drag'); });
+    ['pointerup', 'pointercancel', 'change', 'blur'].forEach(ev => el.addEventListener(ev, settle));
+    window.addEventListener('pointerup', settle);
+    el.addEventListener('input', () => {
+      let v = +el.value;
+      if (v > maxK()) { v = maxK(); el.value = v; nudgePro(); }
+      if (accDragging) box.style.setProperty('--p', v / 9);
+      apply(Math.round(v));
+    });
+    // Arrow keys move one whole step (the input itself moves in hundredths).
+    el.addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      let k = Math.round(+el.value) + d;
+      if (k > maxK()) { k = maxK(); nudgePro(); }
+      k = Math.max(0, k); el.value = k; box.style.setProperty('--p', k / 9); apply(k);
+    });
+  }
   $('holdSide').querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => { holdSide = b.dataset.side === 'short' ? 'short' : 'long'; saveHold(); renderHold(); if (lastData) showChartCall(lastData); }));
 
   function renderLevels(d) {

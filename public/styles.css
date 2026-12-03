@@ -2853,3 +2853,11 @@ html.adv-off .adv { display: none !important; }
 .lg-slider:has(.acc-range:focus-visible) .lg-thumb { outline: 2px solid var(--accent); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .lg-thumb, .lg-fill { transition: none; } .lg-slider.drag .lg-thumb { transform: scale(1.2); } }
 @media (prefers-reduced-transparency: reduce) { .lg-slider.drag .lg-thumb { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* Fluid slider (Dec 3 2026): while held, the handle and fill track the
+   finger with no lag; on release they glide onto the nearest step. */
+.lg-slider.drag .lg-thumb { transition: transform .45s cubic-bezier(.34, 1.56, .64, 1), background .25s, box-shadow .25s; }
+.lg-slider.drag .lg-fill { transition: none; }
+.lg-slider:not(.drag) .lg-thumb { transition: left .38s cubic-bezier(.34, 1.4, .64, 1), transform .45s cubic-bezier(.34, 1.56, .64, 1), background .25s, box-shadow .25s; }
+.lg-slider:not(.drag) .lg-fill { transition: width .38s cubic-bezier(.34, 1.4, .64, 1); }
+.lg-thumb, .lg-fill { will-change: left, width, transform; }
