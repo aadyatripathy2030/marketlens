@@ -2982,3 +2982,13 @@ body[data-view="analyze"] .disclaimer { display: none; }
 #view-analyze #holdCard { margin: 0 0 24px; }
 .stale-note { font-size: 12px; color: var(--muted); margin-top: 2px; }
 .stale-note.hidden { display: none; }
+
+/* Buy or Sell beside the price (Dec 3 2026). */
+#view-analyze .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.call-badge { text-align: right; }
+.call-badge.hidden { display: none; }
+.cb-act { font-size: 56px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+.call-badge.up .cb-act { color: var(--good); }
+.call-badge.down .cb-act { color: var(--bad); }
+.cb-sub { margin-top: 8px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .call-badge { width: 100%; text-align: left; display: flex; align-items: baseline; gap: 10px; margin-top: 4px; } .cb-act { font-size: 30px; } .cb-sub { margin-top: 0; font-size: 12px; } }

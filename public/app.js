@@ -2352,6 +2352,20 @@
     $('vAction').textContent = L ? L.v : '';
     $('vMeta').textContent = L ? L.m : (d && d.interval !== '1day' ? 'Ranges are measured on the daily chart.' : '');
     $('verdict').className = 'verdict neutral landing';
+    showCallBadge(d);
+  }
+  // Buy or Sell beside the price (Dec 3 2026): which side of today's price the
+  // middle of the predicted range sits on, for the hold length chosen. The
+  // unleaned range is used, so it does not flip with the buy/short switch.
+  function showCallBadge(d) {
+    const box = $('callBadge'), H = d && d.hold;
+    const r = H && H.ranges && H.ranges.find(x => x.days === holdN && x.levels), acc = accFor(r), lv = acc && levelAt(r, acc);
+    const px = d && +d.latest, lo = lv && +lv.low, hi = lv && +lv.high;
+    if (!(px > 0 && lo > 0 && hi > 0)) { box.classList.add('hidden'); return; }
+    const mid = Math.sqrt(lo * hi), pct = (mid / px - 1) * 100, up = mid >= px;
+    $('cbAct').textContent = up ? 'Buy' : 'Sell';
+    $('cbSub').textContent = `Midpoint ${mid.toFixed(2)} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%) by ${fmtDayLong(H.dates[holdN - 1])}`;
+    box.className = 'call-badge ' + (up ? 'up' : 'down');
   }
   // Called once the report is settled: if no overall lean came with it, the
   // headline falls back to the chart call rather than sitting on "Weighing".
