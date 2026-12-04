@@ -713,6 +713,22 @@ function dueDay(day) {
 
 // The one symbol read in full for visitors: the front page's example.
 const SAMPLE_SYMBOL = 'SPY';
+// One full reading a day on a free account (Dec 3 2026). The first stock a
+// free account opens each day (UTC) is read in full, the trade plan included,
+// and stays open on return visits that day; every other stock that day shows
+// the range but not the stop, targets and their odds. Pro reads every stock.
+async function dailyRead(user, symbol) {
+  const k = 'u:' + user.id;
+  const sym = (kind) => kind ? kind.slice(5) : null;
+  let today = await db.usageFind(k, 'read:');
+  if (!today && await db.reserveUsage(k, 'readday', 1)) {
+    await db.reserveUsage(k, 'read:' + symbol, 1);
+    return { open: true, symbol };
+  }
+  if (!today) today = await db.usageFind(k, 'read:');
+  return { open: sym(today) === symbol, symbol: sym(today) };
+}
+
 async function handleStock(req, res, symbol, strategy, direction, interval) {
   symbol = String(symbol || '').toUpperCase().replace(/[^A-Z0-9.\-\/]/g, '').slice(0, 16);
   if (!symbol) return json(res, 400, { error: 'Enter a stock or crypto symbol.' });
@@ -773,6 +789,13 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
   if (!user && !sample) return json(res, 200, Object.assign({ locked: true }, head));
   const a = I.analyze(closes, strategy, direction);
   const pro = hasPro(user);
+  // Free accounts: the trade plan only on today's free reading. The front
+  // page's sample stays open to everyone.
+  let freeRead = null;
+  if (user && !pro && interval === '1day' && !String(symbol).includes('/') && !sample) {
+    try { freeRead = await dailyRead(user, symbol); } catch (e) { logError(e); freeRead = { open: false, symbol: null }; }
+  }
+  const full = pro || sample || !!(freeRead && freeRead.open);
   // Deep-analysis suite (only meaningful on daily-or-longer bars with enough history)
   const candles = data.prices.map(p => ({ open: p.open, high: p.high, low: p.low, close: p.close, volume: p.volume || 0 }));
   const tech = I.techReport(candles);
@@ -848,7 +871,7 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
       // what it says (see LAND_LEVELS). The tighter ranges (50 to 75%) are
       // Pro, and are left out of the reply entirely for everyone else.
       const ranges = [], S = I.landingSamples(candles);
-      const shown = I.LAND_LEVELS.filter(L => pro || L >= 80);
+      const shown = I.LAND_LEVELS.filter(L => full || L >= 80);
       for (let N = 2; N <= I.HOLD_MAX; N++) {
         const r = I.rangeAt(closes, N, { flags, vix, earn, ohlc: candles });
         const all = r && S ? I.landingLevels(S[N], r.low, r.high) : null;
@@ -856,7 +879,9 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
         ranges.push(all ? { days: N, earnings: !!r.earnings, levels } : { days: N });
       }
       const side = (dir) => { const L = I.tradeLevels(candles, dir); return L ? I.holdOdds(candles, L, 2) : null; };
-      hold = { asOf: lastDay, dates, ranges, pro, levels: I.LAND_LEVELS, long: side('long'), short: side('short') };
+      hold = { asOf: lastDay, dates, ranges, pro: full, member: pro, levels: I.LAND_LEVELS,
+        long: full ? side('long') : null, short: full ? side('short') : null,
+        tradeLocked: !full, freeRead };
     } catch (e) { logError(e); }
   }
   json(res, 200, Object.assign(head, {
@@ -870,10 +895,10 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
     // The trend-line projection is gone: tested on 2016-2026 it missed by
     // more than assuming no change at every horizon. The range replaces it.
     forecast: [], horizon: a.horizon,
-    tech, rating, bands, levels, edge,
+    tech, rating, bands, levels: full ? levels : null, edge,
     earnings: earn && earn.moves ? { next: earn.next, inDays: earn.inDays, typical: earn.moves.typical, range80: earn.moves.range80, past: earn.moves.past }
       : earn && earn.next ? { next: earn.next, inDays: earn.inDays } : null,
-    odds: interval === '1day' && levels ? I.stopTargetOdds(candles, levels, 5) : null,
+    odds: full && interval === '1day' && levels ? I.stopTargetOdds(candles, levels, 5) : null,
     // Patterns on the latest bars, each with what our own test measured after
     // it. Daily bars only: that is what the record was measured on.
     patterns: interval === '1day' ? safePatterns(candles, isPair) : null,
@@ -4311,6 +4336,8 @@ async function handleAlerts(req, res) {
   const direction = b.direction === 'below' ? 'below' : 'above';
   const target = Number(b.target);
   if (!symbol || !Number.isFinite(target) || target <= 0) return json(res, 400, { error: 'Enter a stock and a target price above 0.' });
+  // One-tap alerts at a trade's stop and target are part of Pro (Dec 3 2026).
+  if (b.source === 'trade' && !hasPro(user)) return json(res, 402, PRO_ONLY('The stop and target alert'));
   if (!(await symbolResolves(symbol))) return json(res, 404, noSuchTicker(symbol));
   if (!hasPro(user)) {
     const cur = await db.listAlerts(user.id);

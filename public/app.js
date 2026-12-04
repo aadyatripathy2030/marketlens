@@ -375,7 +375,7 @@
     const H = holdData && holdData.hold, card = $('holdCard');
     if (!card) return;
     const side = H && H[holdSide];
-    if (!H || !side || !H.dates || !H.ranges) { card.classList.add('hidden'); return; }
+    if (!H || !H.dates || !H.ranges || (!side && !H.tradeLocked)) { card.classList.add('hidden'); return; }
     card.classList.remove('hidden');
     $('holdN').querySelectorAll('.hold-chip').forEach(b => { const on = +b.dataset.n === holdN; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     card.querySelectorAll('.seg-btn').forEach(b => { const on = b.dataset.side === holdSide; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
@@ -388,6 +388,17 @@
       const box = $('accSlider'); if (!accDragging) box.style.setProperty('--p', step / 9); box.style.setProperty('--lock', H.pro ? '100%' : pos(3.5) + '%');
       box.classList.toggle('free', !H.pro); $('accProMark').hidden = !!H.pro;
       $('holdAccNote').innerHTML = H.pro ? '' : 'Ranges tighter than 80% are part of <a href="/pricing" data-view="pricing">Pro</a>.'; }
+    const exitHtml = `<div class="hold-exit"><span class="hold-exit-l">${long ? 'Sell by' : 'Buy back by'}</span><span class="hold-exit-d">${esc(fmtDayLong(exitDay))}</span></div>`;
+    // Free accounts see the trade plan on one stock a day (Dec 3 2026).
+    if (!side) {
+      const used = H.freeRead && H.freeRead.symbol;
+      $('holdBody').innerHTML = exitHtml
+        + `<div class="trade-lock"><div class="hold-grid trade-blur" aria-hidden="true">`
+        + ['Stop', 'Target', 'Target 2', 'Neither'].map(l => `<div class="hold-stat"><div class="hold-stat-l">${l} 000.00</div><div class="hold-stat-v">00%</div><div class="hold-stat-s">reached first</div></div>`).join('')
+        + `</div><div class="trade-lock-msg"><p>${used ? `You used today’s free reading on ${esc(used)}. ` : ''}Pro shows the stop, targets and their odds for every stock.</p>`
+        + `<a class="btn btn-primary" href="/pricing" data-view="pricing">See Pro</a></div></div>`;
+      return;
+    }
     const t = side.targets, k = N - 1;
     const hit1 = side.hitBy[0][k], stop1 = side.stopBy[0][k], neither = Math.max(0, 100 - hit1 - stop1);
     const hit2 = side.hitBy[1] ? side.hitBy[1][k] : null;
@@ -395,8 +406,7 @@
     const e = holdData.earnings;
     const earnIn = e && e.next && e.inDays != null && e.inDays >= 0 && e.inDays <= N;
     const stat = (label, val, sub, cls) => `<div class="hold-stat ${cls || ''}"><div class="hold-stat-l">${label}</div><div class="hold-stat-v">${val}</div>${sub ? `<div class="hold-stat-s">${sub}</div>` : ''}</div>`;
-    $('holdBody').innerHTML =
-      `<div class="hold-exit"><span class="hold-exit-l">${long ? 'Sell by' : 'Buy back by'}</span><span class="hold-exit-d">${esc(fmtDayLong(exitDay))}</span></div>`
+    $('holdBody').innerHTML = exitHtml
       + (earnIn ? `<p class="hold-earn">Earnings ${esc(fmtDayShort(e.next))}: the range is wider for it.</p>` : '')
       + `<div class="hold-grid">`
       + stat(`Stop ${f(side.stop)}`, `${stop1}%`, 'hit first', 'bad')
@@ -404,8 +414,28 @@
       + (hit2 != null && t[1] ? stat(`Target 2 ${f(t[1].price)}`, `${hit2}%`, 'reached first', 'good') : '')
       + stat('Neither', `${neither}%`, 'by then')
       + `</div>`
+      + `<div class="trade-foot"><button type="button" class="btn btn-ghost trade-alert" id="tradeAlertBtn">Alert me at the stop and target${H.member ? '' : ' <span class="pro-chip">Pro</span>'}</button>`
+      + (!H.member && H.freeRead && H.freeRead.open ? `<span class="hold-free">Today’s free full reading. You get one a day.</span>` : '')
+      + `<span class="trade-alert-msg" id="tradeAlertMsg" role="status"></span></div>`
       ;
   }
+  // Stop and target alerts in one tap (Pro). Two ordinary price alerts, so
+  // they show and fire like any other on the alerts page.
+  $('holdBody').addEventListener('click', async (e) => {
+    const btn = e.target.closest('#tradeAlertBtn'); if (!btn) return;
+    const H = holdData && holdData.hold, side = H && H[holdSide];
+    if (!H || !side) return;
+    if (!H.member) { showView('pricing'); return; }
+    const long = holdSide === 'long', sym = holdData.symbol, msg = $('tradeAlertMsg');
+    const add = (direction, target) => fetch('/api/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol: sym, direction, target: +(+target).toFixed(2), source: 'trade' }) }).then(r => r.ok);
+    btn.disabled = true; msg.textContent = 'Setting alerts…';
+    try {
+      const ok = await Promise.all([add(long ? 'below' : 'above', side.stop), add(long ? 'above' : 'below', side.targets[0].price)]);
+      msg.innerHTML = ok.every(Boolean) ? 'Alerts set. <a href="/alerts" data-view="alerts">See alerts</a>' : 'Could not set both alerts. Try again.';
+    } catch (err) { msg.textContent = 'Could not set alerts. Try again.'; }
+    btn.disabled = false;
+  });
   $('holdN').querySelectorAll('.hold-chip').forEach(b => b.addEventListener('click', () => { holdN = +b.dataset.n; saveHold(); renderHold(); if (lastData) showChartCall(lastData); }));
   // Free readers can tighten down to 80%; tighter than that is Pro, so the
   // handle stops there and the note points to Pro instead of jumping away.
@@ -2362,10 +2392,11 @@
     const r = H && H.ranges && H.ranges.find(x => x.days === holdN && x.levels), acc = accFor(r), lv = acc && levelAt(r, acc);
     const px = d && +d.latest, lo = lv && +lv.low, hi = lv && +lv.high;
     if (!(px > 0 && lo > 0 && hi > 0)) { box.classList.add('hidden'); return; }
-    const mid = Math.sqrt(lo * hi), pct = (mid / px - 1) * 100, up = mid >= px;
-    $('cbAct').textContent = up ? 'Buy' : 'Sell';
+    // Within 1% either way the range has no real lean, so it says Hold.
+    const mid = Math.sqrt(lo * hi), pct = (mid / px - 1) * 100, up = mid >= px, flat = Math.abs(pct) < 1;
+    $('cbAct').textContent = flat ? 'Hold' : up ? 'Buy' : 'Sell';
     $('cbSub').textContent = `Midpoint ${mid.toFixed(2)} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%) by ${fmtDayLong(H.dates[holdN - 1])}`;
-    box.className = 'call-badge ' + (up ? 'up' : 'down');
+    box.className = 'call-badge ' + (flat ? 'flat' : up ? 'up' : 'down');
   }
   // Called once the report is settled: if no overall lean came with it, the
   // headline falls back to the chart call rather than sitting on "Weighing".
@@ -4068,13 +4099,15 @@
     const aiN = limits.aiPerDay || AI_FALLBACK_N;
     const freeList = [
       ['Charts and every indicator', 1],
-      ['Stop loss and take profit', 1],
-      ['Price ranges from 80% to 95%', 1],
+      ['Buy, Hold or Sell and the price range', 1],
+      ['One full trade plan a day', 1],
       [launch.free ? 'Written reports' : `${aiN} written reports a day`, 1],
       [`Watchlist and ${limits.alertMax || 3} price alerts`, 1],
       ['Every lesson and Practice', 1],
     ];
     const proList = [
+      ['Stop, targets and their odds on every stock', 1],
+      ['Stop and target alerts in one tap', 1],
       ['Tighter price ranges, down to 50%', 1],
       ['Unlimited written reports', 1],
       ['Screener and compare', 1],

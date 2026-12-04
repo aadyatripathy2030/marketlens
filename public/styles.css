@@ -2992,3 +2992,15 @@ body[data-view="analyze"] .disclaimer { display: none; }
 .call-badge.down .cb-act { color: var(--bad); }
 .cb-sub { margin-top: 8px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) { .call-badge { width: 100%; text-align: left; display: flex; align-items: baseline; gap: 10px; margin-top: 4px; } .cb-act { font-size: 30px; } .cb-sub { margin-top: 0; font-size: 12px; } }
+
+/* Hold, the locked trade plan and trade alerts (Dec 3 2026). */
+.call-badge.flat .cb-act { color: var(--text); }
+.trade-lock { position: relative; margin-top: 12px; min-height: 150px; }
+.trade-lock-msg .btn { text-decoration: none; }
+.trade-blur { filter: blur(6px); opacity: .55; pointer-events: none; user-select: none; }
+.trade-lock-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 12px; }
+.trade-lock-msg p { margin: 0; max-width: 420px; color: var(--text); font-size: 15px; }
+.trade-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 14px; }
+.trade-alert { display: inline-flex; align-items: center; gap: 8px; }
+.pro-chip { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 9999px; border: 1px solid var(--border); color: var(--muted); }
+.hold-free, .trade-alert-msg { font-size: 13px; color: var(--muted); }

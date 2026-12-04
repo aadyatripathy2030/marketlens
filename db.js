@@ -1251,6 +1251,21 @@ async function reserveUsage(k, kind, limit) {
   mem.usage.set(key, n + 1);
   return true;
 }
+// Today's first usage kind starting with `prefix` for this key, or null.
+// Used for the free daily reading, which is stored as kind 'read:SYMBOL'.
+async function usageFind(k, prefix) {
+  const day = usageDay();
+  if (mode === 'postgres') {
+    const r = await pool.query("SELECT kind FROM usage_daily WHERE k=$1 AND day=$2 AND kind LIKE $3 AND n > 0 ORDER BY kind LIMIT 1",
+      [k, day, prefix.replace(/[%_]/g, '') + '%']);
+    return r.rows[0] ? r.rows[0].kind : null;
+  }
+  for (const [kk, n] of mem.usage) {
+    const [a, kind, d] = kk.split('|');
+    if (a === k && d === day && n > 0 && kind.startsWith(prefix)) return kind;
+  }
+  return null;
+}
 // Gives a reserved unit back when the work it paid for did not happen.
 async function releaseUsage(k, kind) {
   const day = usageDay();
@@ -1477,7 +1492,7 @@ module.exports = {
   init, storeMode, hasUrl, lastError, verifyPw,
   createUser, getUserByEmail, getUserById,
   createSession, getSessionUser, deleteSession, deleteUserSessions, purgeExpiredSessions, DUMMY_PW,
-  createVerifyToken, consumeVerifyToken, peekToken, markVerified, deleteTokens, setPassword, withLock, setStreakMail, streakCandidates, claimStreakNudge, setPlanPro, setProIf, reserveUsage, releaseUsage,
+  createVerifyToken, consumeVerifyToken, peekToken, markVerified, deleteTokens, setPassword, withLock, setStreakMail, streakCandidates, claimStreakNudge, setPlanPro, setProIf, reserveUsage, releaseUsage, usageFind,
   makeAffiliate, dropAffiliate, getUserByAffiliateCode, setReferrer, countReferrals,
   affiliateInfo, listAffiliates, getPayout, savePayout, payoutSummary,
   confirmAdult, findByStripeCustomer, setFirstPaid, addLedger, ledgerByRef, ledgerGroupSum, ledgerTotals, ledgerRows,
