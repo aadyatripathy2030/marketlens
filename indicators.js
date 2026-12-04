@@ -493,6 +493,23 @@ function overallRating(rep) {
 // actually happened next — next to what happened on an average bar, so the
 // reader can see whether the setup added anything at all. Usually it does not,
 // and saying so is the point.
+// The indicator score at each sampled past bar, worked out once per series
+// (Dec 3 2026). A reading asks for the 20-day and the 1-day edge, and both
+// walk the same past bars, so this used to run about 1,600 indicator reports
+// twice over. Keyed on the candles array, so it lives exactly as long as it.
+const pastScoreMemo = new WeakMap();
+function pastScoreAt(candles, i, WINDOW) {
+  let m = pastScoreMemo.get(candles);
+  if (!m) { m = new Map(); pastScoreMemo.set(candles, m); }
+  const k = i + ':' + WINDOW;
+  if (m.has(k)) return m.get(k);
+  let v;
+  try { const past = overallRating(techReport(candles.slice(i - WINDOW, i + 1))); v = past && past.score != null ? past.score : null; }
+  catch (e) { v = undefined; }   // failed: skipped, as before
+  m.set(k, v);
+  return v;
+}
+
 function historicalEdge(candles, score, horizon, opts) {
   const H = horizon || 20;
   const o = opts || {};
@@ -507,9 +524,9 @@ function historicalEdge(candles, score, horizon, opts) {
     if (!(c0 > 0) || !(c1 > 0)) continue;
     const fwd = c1 / c0 - 1;
     all.push(fwd);
-    let past;
-    try { past = overallRating(techReport(candles.slice(i - WINDOW, i + 1))); } catch (e) { continue; }
-    if (past && past.score != null && Math.abs(past.score - score) <= BAND) matched.push(fwd);
+    const ps = pastScoreAt(candles, i, WINDOW);
+    if (ps === undefined) continue;
+    if (ps != null && Math.abs(ps - score) <= BAND) matched.push(fwd);
   }
   if (matched.length < 20 || all.length < 40) return null;
   const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;

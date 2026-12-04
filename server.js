@@ -486,7 +486,7 @@ async function fetchLive(symbol, interval, sizeOverride, opts) {
   return cached(key, ttl, async () => {
     const saved = await db.priceGet(key).catch(() => null);
     if (saved && Date.now() < barsFreshUntil(saved.at, interval, symbol)) { fetchedAtOf.set(saved.value, saved.at); return saved.value; }
-    const stale = () => Object.assign({}, saved.value, { staleAt: saved.at });
+    const stale = () => { const v = Object.assign({}, saved.value, { staleAt: saved.at }); fetchedAtOf.set(v, saved.at); return v; };
     if (saved && dailyQuotaOut()) return stale();
     if (opts && opts.mayFetch && !opts.mayFetch()) {
       if (saved) return stale();
@@ -732,21 +732,23 @@ async function dailyRead(user, symbol) {
 // Finished readings, kept per price series (Dec 3 2026). The indicator
 // report and its 20-year history check took about two seconds a request on
 // the server, and were redone for every visitor although the answer only
-// changes when new prices arrive. Keyed on the series object itself, which
-// the price cache hands back unchanged until it refetches, so a reading can
-// never outlive its prices. A reading that went out without the VIX or the
+// changes when new prices arrive. Keyed on the stock and the moment its
+// prices were bought, so a reading can never outlive its prices, and it
+// survives the price series being dropped from memory and read back from the
+// database. Capped, oldest out first. A reading that went out without the VIX or the
 // earnings history (each waited on only briefly) is redone after a minute,
 // by when they have usually arrived.
-const readingMemo = new WeakMap();   // series -> Map(key -> { body, at, partial })
-function memoGet(data, key) {
-  const m = readingMemo.get(data), e = m && m.get(key);
+const readingMemo = new Map();   // key -> { body, at, partial }
+const READING_MEMO_MAX = Number(process.env.READING_MEMO_MAX || 80);
+function memoGet(key) {
+  const e = key && readingMemo.get(key);
   if (!e || (e.partial && Date.now() - e.at > 60e3)) return null;
   return e.body;
 }
-function memoSet(data, key, body, partial) {
-  let m = readingMemo.get(data);
-  if (!m) { m = new Map(); readingMemo.set(data, m); }
-  m.set(key, { body, at: Date.now(), partial });
+function memoSet(key, body, partial) {
+  if (!key) return;
+  readingMemo.delete(key); readingMemo.set(key, { body, at: Date.now(), partial });
+  capMap(readingMemo, READING_MEMO_MAX);
 }
 // The parts of a reading that belong to the viewer, not to the stock.
 function forViewer(body, pro, freeRead) {
@@ -823,8 +825,10 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
   }
   const a = I.analyze(closes, strategy, direction);
   const full = pro || sample || !!(freeRead && freeRead.open);
-  const memoKey = `${direction}|${full ? 1 : 0}|${vixAt}`;
-  const done = memoGet(data, memoKey);
+  // Demo series have no purchase time and are never kept.
+  const boughtAt = fetchedAtOf.get(data);
+  const memoKey = boughtAt ? `${symbol}|${interval}|${boughtAt}|${data.staleAt || 0}|${direction}|${full ? 1 : 0}|${vixAt}` : null;
+  const done = memoGet(memoKey);
   if (done) {
     if (user) bumpStreak(user).catch(() => {});
     return json(res, 200, forViewer(done, pro, freeRead));
@@ -937,7 +941,7 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
     patterns: interval === '1day' ? safePatterns(candles, isPair) : null,
   });
   const partial = interval === '1day' && !isPair && ((source === 'live' && !earn && !FUNDS.has(symbol)) || !vix);
-  memoSet(data, memoKey, body, partial);
+  memoSet(memoKey, body, partial);
   json(res, 200, body);
 }
 
@@ -6044,6 +6048,13 @@ db.init().then(async (storeMode) => {
       try { secCiks().catch(() => {}); } catch (e) {}
       if (STOCK_API_KEY) fetchLive(SAMPLE_SYMBOL, '1day').catch(() => {});
     }, 50).unref();
+    // The sample's whole reading is worked out ahead of visitors too (Dec 3
+    // 2026): a few seconds after a start, then every 10 minutes. While its
+    // prices are unchanged that is a lookup; once they are refetched, the
+    // slow first calculation happens here instead of on someone's screen.
+    const warmSample = () => { try { http.get(`http://127.0.0.1:${PORT}/api/stock?symbol=${encodeURIComponent(SAMPLE_SYMBOL)}`, (r) => r.resume()).on('error', () => {}).setTimeout(30000, function () { this.destroy(); }); } catch (e) {} };
+    setTimeout(warmSample, 5000).unref();
+    setInterval(warmSample, 10 * 60e3).unref();
     // Affiliate commissions are reconciled against Stripe a minute after boot
     // and then daily, so a missed webhook never leaves an affiliate short.
     // Connect is probed at boot and hourly until it answers, so enabling it
