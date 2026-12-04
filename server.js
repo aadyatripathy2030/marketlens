@@ -4626,7 +4626,14 @@ async function handleCheckout(req, res) {
     // would be a guide to getting round it.
     return json(res, 200, { url: s.url, trialWithheld: withheld,
       notice: withheld ? `A free trial isn’t available for this account, because one looks to have been used already. You can still subscribe; the first payment is charged today.` : undefined });
-  } catch (e) { logError(e); return json(res, 200, { error: 'Could not start checkout. Try again in a minute.' }); }
+  } catch (e) {
+    logError(e);
+    // Stripe's own reason is passed on (Dec 3 2026), so a setting in the
+    // Stripe dashboard can be found and fixed from the message alone. Anything
+    // shaped like a key is cut out first.
+    const why = e.message ? ' Stripe said: ' + String(e.message).replace(/\b(sk|rk|pk)_[A-Za-z0-9_]+/g, '[key]').slice(0, 300) : '';
+    return json(res, 200, { error: 'Could not start checkout. Try again in a minute.' + why });
+  }
 }
 async function handlePortal(req, res) {
   const user = await currentUser(req);
