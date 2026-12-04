@@ -2164,6 +2164,15 @@
         }
       } catch (e) {}
       $('result').classList.toggle('locked', !!d.locked);
+      // A free account's second stock of the day: the chart only, with the
+      // reading's place held by blank blocks (Dec 3 2026).
+      const daily = !!d.locked && d.lockReason === 'daily';
+      $('result').classList.toggle('daily-lock', daily);
+      if (daily) {
+        const used = d.freeRead && d.freeRead.symbol;
+        $('proWallH').textContent = used ? `You used today’s free reading on ${used}.` : 'This reading is part of Pro.';
+        ['vAction', 'vKicker', 'vMeta', 'cbAct', 'cbSub'].forEach(id => { $(id).textContent = ''; });
+      }
       if (d.locked) {
         // No session. The server sent the bars and the last price and nothing
         // else, so this is all there is to draw: candles and volume, with the

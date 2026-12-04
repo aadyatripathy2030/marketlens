@@ -3004,3 +3004,24 @@ body[data-view="analyze"] .disclaimer { display: none; }
 .trade-alert { display: inline-flex; align-items: center; gap: 8px; }
 .pro-chip { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 9999px; border: 1px solid var(--border); color: var(--muted); }
 .hold-free, .trade-alert-msg { font-size: 13px; color: var(--muted); }
+
+/* A free account's second stock of the day (Dec 3 2026): only the chart.
+   The reading's place is held by blurred blocks in a single tone, so nothing
+   about it can be told from the shapes. */
+.pro-wall { display: none; position: relative; margin: 18px 0 24px; }
+.result.daily-lock .pro-wall { display: block; }
+.result.daily-lock #chartWall, .result.locked #callBadge { display: none; }
+.pw-ghost { display: flex; flex-direction: column; gap: 14px; filter: blur(7px); opacity: .9; pointer-events: none; user-select: none; }
+.pw-ghost i { display: block; background: var(--card-hi); border-radius: 12px; }
+.pw-row { display: flex; gap: 12px; }
+.pw-row i { flex: 1; height: 72px; }
+.pw-ghost .pw-a { flex: 0 0 40%; height: 46px; }
+.pw-ghost .pw-b { flex: 0 0 18%; height: 56px; margin-left: auto; }
+.pw-c { width: 32%; height: 14px; }
+.pw-d { width: 100%; height: 10px; margin-top: 18px; }
+.pw-box { display: flex; flex-direction: column; gap: 12px; padding: 22px; margin-top: 18px; border-radius: 18px; background: var(--card); }
+.pw-e { width: 20%; height: 18px; }
+.pw-f { width: 60%; height: 34px; }
+.pw-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 16px; }
+.pw-msg .wall-h, .pw-msg .wall-p { margin: 0; }
+.pw-msg .btn { text-decoration: none; margin-top: 4px; }

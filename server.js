@@ -787,14 +787,17 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
   // is read in full for everyone so a visitor can see what a reading is.
   const sample = symbol === SAMPLE_SYMBOL && interval === '1day';
   if (!user && !sample) return json(res, 200, Object.assign({ locked: true }, head));
-  const a = I.analyze(closes, strategy, direction);
   const pro = hasPro(user);
-  // Free accounts: the trade plan only on today's free reading. The front
-  // page's sample stays open to everyone.
+  // Free accounts read one stock a day in full. Any other stock that day gets
+  // what a visitor gets, the bars and nothing read from them, on any interval.
+  // The front page's sample stays open to everyone. A database fault opens
+  // the reading rather than locking every free account out.
   let freeRead = null;
-  if (user && !pro && interval === '1day' && !String(symbol).includes('/') && !sample) {
-    try { freeRead = await dailyRead(user, symbol); } catch (e) { logError(e); freeRead = { open: false, symbol: null }; }
+  if (user && !pro && !sample) {
+    try { freeRead = await dailyRead(user, symbol); } catch (e) { logError(e); freeRead = { open: true, symbol: null }; }
+    if (!freeRead.open) return json(res, 200, Object.assign({ locked: true, lockReason: 'daily', freeRead }, head));
   }
+  const a = I.analyze(closes, strategy, direction);
   const full = pro || sample || !!(freeRead && freeRead.open);
   // Deep-analysis suite (only meaningful on daily-or-longer bars with enough history)
   const candles = data.prices.map(p => ({ open: p.open, high: p.high, low: p.low, close: p.close, volume: p.volume || 0 }));
