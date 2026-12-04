@@ -4615,11 +4615,10 @@ async function handleCheckout(req, res) {
     if (giveTrial) {
       params['subscription_data[trial_period_days]'] = String(TRIAL_DAYS);
     }
-    // Auto-renewal stated next to the pay button, where the consent is given.
-    params['custom_text[submit][message]'] = (giveTrial
-      ? `Nothing is charged during the ${TRIAL_DAYS}-day trial (one per person and card). We email you before it ends. When it ends, the price above is charged and then renews automatically each period until you cancel.`
-      : 'This subscription renews automatically at the price above each period until you cancel.')
-      + ' Cancel in one tap from Manage subscription on the ChartGauge Plans page. Full refund within 14 days of any charge, no questions asked.';
+    // No custom text by the pay button (Dec 3 2026): the Stripe account uses
+    // Managed Payments, which refuses custom_text outright. The renewal terms
+    // sit beside the subscribe button on the Plans page, and Stripe's own
+    // checkout states the trial and the renewal.
     const s = await stripePost('checkout/sessions', params);
     // Told plainly before they reach the card form, so nobody expects a
     // trial and finds a charge. Which signal tripped is not said: that
