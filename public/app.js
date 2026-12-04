@@ -592,6 +592,37 @@
   $('examples').innerHTML = EXAMPLES.map(s => `<button class="chip" data-s="${s}">${s}</button>`).join('');
   $('examples').querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { $('symbol').value = b.dataset.s; run(b.dataset.s); }));
 
+  // The analyze page is never blank (Dec 3 2026): with no stock chosen it
+  // offers popular ones with their prices, and while a stock loads it shows
+  // the page's shape in grey.
+  const POPULAR = [['AAPL', 'Apple'], ['TSLA', 'Tesla'], ['MSFT', 'Microsoft'], ['NVDA', 'NVIDIA'],
+    ['AMZN', 'Amazon'], ['GOOGL', 'Alphabet'], ['META', 'Meta'], ['SPY', 'S&P 500 fund']];
+  let analyzeBusy = false, popularAt = 0;
+  function syncAnalyzeEmpty() {
+    const shown = !$('result').classList.contains('hidden');
+    $('analyzeEmpty').hidden = shown || analyzeBusy;
+    $('analyzeSkel').hidden = shown || !analyzeBusy;
+    $('view-analyze').classList.toggle('picking', !$('analyzeEmpty').hidden);
+    if (!shown && !analyzeBusy) loadPopular();
+  }
+  async function loadPopular() {
+    const g = $('analyzeGrid');
+    if (!g.children.length) g.innerHTML = POPULAR.map(([s, n]) => `<button type="button" class="an-card" data-s="${s}"><span class="an-sym">${s}</span><span class="an-name">${n}</span><span class="an-px" data-px="${s}"></span></button>`).join('');
+    // Prices need an account; a visitor sees the cards without them.
+    if (!isSignedIn() || Date.now() - popularAt < 60e3) return;
+    popularAt = Date.now();
+    try {
+      const j = await (await fetch('/api/quotes?symbols=' + POPULAR.map(x => x[0]).join(','))).json();
+      (j.quotes || []).forEach(q => {
+        const el = g.querySelector(`[data-px="${q.symbol}"]`);
+        if (!el || q.price == null || !Number.isFinite(+q.price)) return;
+        const up = Number(q.changePct) >= 0;
+        el.innerHTML = `${(+q.price).toFixed(2)} <span class="${up ? 'up' : 'down'}">${up ? '+' : ''}${(+q.changePct || 0).toFixed(2)}%</span>`;
+      });
+    } catch (e) { popularAt = 0; /* the cards still work without prices; tried again next time */ }
+  }
+  $('analyzeGrid').addEventListener('click', (e) => { const b = e.target.closest('.an-card'); if (!b) return; $('symbol').value = b.dataset.s; run(b.dataset.s); });
+
   // ---- Ticker autocomplete ----
   // Twelve Data quotes crypto as a pair. Listed here so the picker surfaces
   // them the same way it does equities.
@@ -2124,6 +2155,7 @@
     if (ssr && ssr.dataset.sym !== symbol) { ssr.remove(); const h = $('analyzeH'); if (h) h.textContent = 'Chart analysis'; }
     $('error').classList.add('hidden');
     $('goBtn').disabled = true; $('goBtn').textContent = 'Analyzing…';
+    analyzeBusy = true; syncAnalyzeEmpty();
     $('chartPanel').classList.add('loading');
     const seq = ++runSeq;
     try {
@@ -2234,7 +2266,7 @@
       // reason into a hidden element: the chart just went blank and said
       // nothing. Put it where the chart actually is.
       chartFailed(e.message);
-    } finally { if (seq === runSeq) { $('goBtn').disabled = false; $('goBtn').textContent = 'Analyze'; $('chartPanel').classList.remove('loading'); } }
+    } finally { if (seq === runSeq) { $('goBtn').disabled = false; $('goBtn').textContent = 'Analyze'; $('chartPanel').classList.remove('loading'); analyzeBusy = false; syncAnalyzeEmpty(); } }
   }
 
   // ---- Front page chart and record ----
@@ -3139,6 +3171,7 @@
     // /pricing would otherwise show no price and "Sign in to upgrade" to
     // someone who is already signed in. Re-render once the answer arrives.
     if (!$('view-pricing').classList.contains('hidden')) renderPricing();
+    if (!$('view-analyze').classList.contains('hidden')) syncAnalyzeEmpty();
   }
   function openAuth(mode) {
     authMode = mode;
@@ -3582,6 +3615,7 @@
     if (name === 'practice') loadPaper();
     if (name === 'admin') loadAdmin();
     if (name === 'pricing') renderPricing();
+    if (name === 'analyze') syncAnalyzeEmpty();
   }
   // The front page's sample (SPY on daily bars) is the one reading a visitor
   // sees in full. Arriving at it on any other candle size would only show the
