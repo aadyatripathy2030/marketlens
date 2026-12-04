@@ -729,6 +729,30 @@ async function dailyRead(user, symbol) {
   return { open: sym(today) === symbol, symbol: sym(today) };
 }
 
+// Finished readings, kept per price series (Dec 3 2026). The indicator
+// report and its 20-year history check took about two seconds a request on
+// the server, and were redone for every visitor although the answer only
+// changes when new prices arrive. Keyed on the series object itself, which
+// the price cache hands back unchanged until it refetches, so a reading can
+// never outlive its prices. A reading that went out without the VIX or the
+// earnings history (each waited on only briefly) is redone after a minute,
+// by when they have usually arrived.
+const readingMemo = new WeakMap();   // series -> Map(key -> { body, at, partial })
+function memoGet(data, key) {
+  const m = readingMemo.get(data), e = m && m.get(key);
+  if (!e || (e.partial && Date.now() - e.at > 60e3)) return null;
+  return e.body;
+}
+function memoSet(data, key, body, partial) {
+  let m = readingMemo.get(data);
+  if (!m) { m = new Map(); readingMemo.set(data, m); }
+  m.set(key, { body, at: Date.now(), partial });
+}
+// The parts of a reading that belong to the viewer, not to the stock.
+function forViewer(body, pro, freeRead) {
+  return body.hold ? Object.assign({}, body, { hold: Object.assign({}, body.hold, { member: pro, freeRead }) }) : body;
+}
+
 async function handleStock(req, res, symbol, strategy, direction, interval) {
   symbol = String(symbol || '').toUpperCase().replace(/[^A-Z0-9.\-\/]/g, '').slice(0, 16);
   if (!symbol) return json(res, 400, { error: 'Enter a stock or crypto symbol.' });
@@ -799,6 +823,12 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
   }
   const a = I.analyze(closes, strategy, direction);
   const full = pro || sample || !!(freeRead && freeRead.open);
+  const memoKey = `${direction}|${full ? 1 : 0}|${vixAt}`;
+  const done = memoGet(data, memoKey);
+  if (done) {
+    if (user) bumpStreak(user).catch(() => {});
+    return json(res, 200, forViewer(done, pro, freeRead));
+  }
   // Deep-analysis suite (only meaningful on daily-or-longer bars with enough history)
   const candles = data.prices.map(p => ({ open: p.open, high: p.high, low: p.low, close: p.close, volume: p.volume || 0 }));
   const tech = I.techReport(candles);
@@ -887,7 +917,7 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
         tradeLocked: !full, freeRead };
     } catch (e) { logError(e); }
   }
-  json(res, 200, Object.assign(head, {
+  const body = Object.assign(head, {
     hold,
     vixAsOf: vix && vixData ? vixData.days[vixData.days.length - 1] : null,
     tradeSignal: signal, call,
@@ -905,7 +935,10 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
     // Patterns on the latest bars, each with what our own test measured after
     // it. Daily bars only: that is what the record was measured on.
     patterns: interval === '1day' ? safePatterns(candles, isPair) : null,
-  }));
+  });
+  const partial = interval === '1day' && !isPair && ((source === 'live' && !earn && !FUNDS.has(symbol)) || !vix);
+  memoSet(data, memoKey, body, partial);
+  json(res, 200, body);
 }
 
 function safePatterns(candles, crypto) {
