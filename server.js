@@ -281,6 +281,41 @@ const barsTtl = (interval) => {
   if (/min|^1h$|^4h$/.test(iv)) return Math.min(Math.max(INTERVAL_MS[iv] || 60000, 60000), 15 * 60000);
   return 30 * 60000;
 };
+// ---- Market clock (Dec 3 2026) ----
+// Daily, weekly and monthly bars only change while the US market is open, so
+// a series fetched outside market hours stays good until the next open. That
+// one rule is most of the free plan's 800 credits a day: overnight a stock is
+// bought once however many people open it, instead of every thirty minutes.
+// While the market is open the series is refetched at most every two hours;
+// the forming candle and the header price come from the live quote meanwhile.
+// Crypto trades around the clock and keeps the thirty-minute rule. Holidays
+// cost one extra fetch, which is not worth a calendar.
+const nyFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+const WEEKDAY = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+function nyClock(t) {
+  const p = {}; for (const x of nyFmt.formatToParts(new Date(t))) p[x.type] = x.value;
+  return { wd: WEEKDAY[p.weekday], min: (+p.hour % 24) * 60 + +p.minute };
+}
+function marketOpenAt(t) { const c = nyClock(t); return c.wd >= 1 && c.wd <= 5 && c.min >= 570 && c.min < 960; }
+// The next weekday moment after t at `at` minutes past New York midnight.
+function nextWeekdayAt(t, at) {
+  const c = nyClock(t); let wd = c.wd, mins = at - c.min;
+  if (mins <= 0) { mins += 1440; wd = (wd + 1) % 7; }
+  while (wd === 0 || wd === 6) { mins += 1440; wd = (wd + 1) % 7; }
+  return t + mins * 60e3;
+}
+const nextOpen = (t) => nextWeekdayAt(t, 570);     // 9:30 am
+const nextSettle = (t) => nextWeekdayAt(t, 980);   // 4:20 pm: the close, plus time for the final bar
+const DAILY_OPEN_TTL = Number(process.env.DAILY_OPEN_TTL_MS || 2 * 3600e3);
+function barsFreshUntil(at, interval, symbol) {
+  if (/min|^1h$|^4h$/.test(String(interval)) || String(symbol).includes('/')) return at + barsTtl(interval);
+  if (marketOpenAt(at)) return Math.min(at + DAILY_OPEN_TTL, nextSettle(at));
+  // Fetched in the twenty minutes after the close: once more at 4:20 for the
+  // final bar. Otherwise good until the next open.
+  const c = nyClock(at);
+  if (c.wd >= 1 && c.wd <= 5 && c.min >= 960 && c.min < 980) return nextSettle(at);
+  return nextOpen(at);
+}
 // Visitors share one daily allowance of fresh fetches, so an open chart cannot
 // spend the quota that signed-in accounts need. Cached series stay free.
 const ANON_DAILY_CREDITS = Number(process.env.ANON_DAILY_CREDITS || 250);
@@ -423,16 +458,43 @@ async function vixFor(prices) {
 // gone, or it is down), the last saved series is served marked with staleAt,
 // the time it was fetched, and the page says how old the prices are; it is
 // never passed off as live.
-async function fetchLive(symbol, interval, sizeOverride) {
-  const size0 = sizeOverride || OUTPUTSIZE[interval] || 1300;
-  const key = `bars:${symbol}:${interval}:${size0}`, ttl = barsTtl(interval);
+// When each series was actually bought, which for one read back from the
+// database is earlier than when it entered the memory cache.
+const fetchedAtOf = new WeakMap();
+const STALE_RETRY_MS = 10 * 60e3;   // how often a stale stand-in looks again
+// A chart, a screener row and the ranked panel ask for the same stock at
+// different lengths (5000, 260, 30 bars). A shorter ask is cut from a fresh
+// full series already held instead of buying another.
+function heldFresh(key, symbol, interval) {
+  const hit = dataCache.get(key);
+  if (!hit || hit.value.staleAt) return null;
+  return Date.now() < barsFreshUntil(fetchedAtOf.get(hit.value) || hit.at, interval, symbol) ? hit.value : null;
+}
+// opts.mayFetch: asked just before spending a credit; false serves the saved
+// series if there is one, otherwise throws with anonQuota set.
+async function fetchLive(symbol, interval, sizeOverride, opts) {
+  const full = OUTPUTSIZE[interval] || 1300;
+  const size0 = sizeOverride || full;
+  if (size0 < full) {
+    const big = heldFresh(`bars:${symbol}:${interval}:${full}`, symbol, interval);
+    if (big) return Object.assign({}, big, { prices: big.prices.slice(-size0) });
+  }
+  const key = `bars:${symbol}:${interval}:${size0}`;
+  const hit = dataCache.get(key);
+  const ttl = !hit ? 0 : hit.value.staleAt ? STALE_RETRY_MS
+    : Math.max(0, barsFreshUntil(fetchedAtOf.get(hit.value) || hit.at, interval, symbol) - hit.at);
   return cached(key, ttl, async () => {
     const saved = await db.priceGet(key).catch(() => null);
-    if (saved && Date.now() - saved.at < ttl) return saved.value;
+    if (saved && Date.now() < barsFreshUntil(saved.at, interval, symbol)) { fetchedAtOf.set(saved.value, saved.at); return saved.value; }
     const stale = () => Object.assign({}, saved.value, { staleAt: saved.at });
     if (saved && dailyQuotaOut()) return stale();
+    if (opts && opts.mayFetch && !opts.mayFetch()) {
+      if (saved) return stale();
+      throw Object.assign(new Error('visitor allowance used'), { anonQuota: true });
+    }
     try {
       const v = await fetchLiveUncached(symbol, interval, sizeOverride);
+      fetchedAtOf.set(v, Date.now());
       db.pricePut(key, v).catch(e => logError(e));
       return v;
     } catch (e) {
@@ -669,15 +731,12 @@ async function handleStock(req, res, symbol, strategy, direction, interval) {
   let source = 'demo', note = '', data;
   if (STOCK_API_KEY) {
     if (knownUnknown(symbol)) return json(res, 404, noSuchTicker(symbol));
-    if (!user) {
-      const fresh = Date.now() - cachedAt(`bars:${symbol}:${interval}:${OUTPUTSIZE[interval] || 1300}`) < barsTtl(interval);
-      if (!fresh) {
-        if (anonAllowance() <= 0) return json(res, 503, { error: "Today's chart allowance for visitors is used up. Sign in to keep loading charts; an account is free.", kind: 'anon_quota' });
-        anonSpent.n++;
-      }
-    }
-    try { data = await fetchLive(symbol, interval); source = 'live'; }
+    // A visitor's daily allowance is only charged when a credit is actually
+    // spent; a stock someone else already loaded today is free.
+    const mayFetch = user ? null : () => { if (anonAllowance() <= 0) return false; anonSpent.n++; return true; };
+    try { data = await fetchLive(symbol, interval, null, { mayFetch }); source = 'live'; }
     catch (e) {
+      if (e.anonQuota) return json(res, 503, { error: "Today's chart allowance for visitors is used up. Sign in to keep loading charts; an account is free.", kind: 'anon_quota' });
       const kind = classifyDataError(e);
       // A ticker that does not exist is answered as such. Anything else is a
       // problem at our end or the provider's, and says so — neither invents a
@@ -4184,7 +4243,11 @@ async function handleMovers(req, res) {
     // through to five-minute candles, so quarter-hour prices are not the
     // limiting factor in how fresh it feels.
     const scanKey = 'movers:' + MOVERS_UNIVERSE.join(',');
-    const raw = await cached(scanKey, 900000, () => fetchScanUncached(MOVERS_UNIVERSE));
+    // Outside market hours the prices cannot move, so a scan taken after the
+    // close lasts until the next open (Dec 3 2026).
+    const scanAt = cachedAt(scanKey), now = Date.now();
+    const shut = scanAt && !marketOpenAt(scanAt) && now < nextOpen(scanAt);
+    const raw = await cached(scanKey, shut ? 20 * 3600e3 : 900000, () => fetchScanUncached(MOVERS_UNIVERSE));
     const rows = scanRows(raw).slice(0, 12);
     // An empty parse is a failure, not an empty market. Saying "available" with
     // no rows renders as "nothing to show", which reads like a quiet session
