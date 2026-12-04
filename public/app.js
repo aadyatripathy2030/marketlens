@@ -396,7 +396,7 @@
         + `<div class="trade-lock"><div class="hold-grid trade-blur" aria-hidden="true">`
         + ['Stop', 'Target', 'Target 2', 'Neither'].map(l => `<div class="hold-stat"><div class="hold-stat-l">${l} 000.00</div><div class="hold-stat-v">00%</div><div class="hold-stat-s">reached first</div></div>`).join('')
         + `</div><div class="trade-lock-msg"><p>${used ? `You used today’s free reading on ${esc(used)}. ` : ''}Pro shows the stop, targets and their odds for every stock.</p>`
-        + `<a class="btn btn-primary" href="/pricing" data-view="pricing">See Pro</a></div></div>`;
+        + `<a class="btn btn-primary" href="/pricing" data-view="pricing" data-pro-period="monthly">See Pro</a></div></div>`;
       return;
     }
     const t = side.targets, k = N - 1;
@@ -4101,6 +4101,9 @@
   }
   if ($('homeEndCta')) $('homeEndCta').addEventListener('click', () => currentUser ? showView('analyze') : openAuth('signup'));
   let proPeriod = '';
+  // "See Pro" opens Pricing on the monthly plan (Dec 3 2026). Capture phase,
+  // so the period is set before the link's own handler renders the page.
+  document.addEventListener('click', (e) => { const a = e.target.closest('[data-pro-period]'); if (a) proPeriod = a.dataset.proPeriod; }, true);
   function renderPricing() {
     const paused = !!(currentUser && currentUser.pause_from && Date.now() >= currentUser.pause_from && (!currentUser.pause_until || Date.now() < currentUser.pause_until));
     const pro = !!(currentUser && (currentUser.plan === 'pro' || paused));
